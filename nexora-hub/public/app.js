@@ -1034,13 +1034,18 @@ function zaraGo(space, pageId) {
 
   if (space === "schedule") {
     fInditex.style.display = "none";
-    fSchedule.style.display = "block";
-    if (!fSchedule.src && fSchedule.dataset.src) fSchedule.src = fSchedule.dataset.src;
+    if (fSchedule) {
+      fSchedule.style.display = "block";
+      // Use getAttribute (not .src) — browsers may resolve .src to base URL for no-src iframes
+      if (!fSchedule.getAttribute("src") && fSchedule.dataset.src) {
+        fSchedule.src = fSchedule.dataset.src;
+      }
+    }
     return;
   }
 
   fInditex.style.display = "block";
-  fSchedule.style.display = "none";
+  if (fSchedule) fSchedule.style.display = "none";
 
   function navigate() {
     try {

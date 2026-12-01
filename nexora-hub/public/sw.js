@@ -4,7 +4,7 @@
 // — they always hit the network directly so SSE streaming and live data stay
 // correct.
 
-const CACHE_VERSION = "nexora-hub-v1";
+const CACHE_VERSION = "nexora-hub-v3";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -20,7 +20,7 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE_VERSION)
       .then((cache) => cache.addAll(SHELL_ASSETS))
-      .then(() => self.skipWaiting())
+      .then(() => self.skipWaiting()),
   );
 });
 
@@ -28,8 +28,10 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))),
+      )
+      .then(() => self.clients.claim()),
   );
 });
 
@@ -41,7 +43,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
   // Never intercept API / streaming / health traffic.
-  if (event.request.method !== "GET" || isNetworkOnly(url.pathname) || url.origin !== self.location.origin) {
+  if (
+    event.request.method !== "GET" ||
+    isNetworkOnly(url.pathname) ||
+    url.origin !== self.location.origin
+  ) {
     return;
   }
 
@@ -59,6 +65,6 @@ self.addEventListener("fetch", (event) => {
 
       // Shell assets: serve cached instantly, refresh in background.
       return cached || networkFetch;
-    })
+    }),
   );
 });
