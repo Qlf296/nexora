@@ -3,14 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#090912">
+<meta name="theme-color" content="#0B1020">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NEXORA">
-<meta name="description" content="NEXORA — Premium AI Command Center">
+<meta name="description" content="NEXORA — Premium AI Operating System">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
-<title>NEXORA — AI Command Center</title>
+<title>NEXORA — AI OS</title>
+<!-- Inter font — premium typography -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -24,7 +28,7 @@
     <span class="brand-dot pulse"></span>
     <div>
       <div class="nav-title">NEXORA</div>
-      <div class="nav-sub">AI Command Center</div>
+      <div class="nav-sub">Personal AI OS</div>
     </div>
   </div>
   <div class="nav-r">
@@ -46,25 +50,33 @@
     <span class="brand-dot pulse"></span>
     <div>
       <div class="sidebar-name">NEXORA</div>
-      <div class="sidebar-sub">AI Command Center</div>
+      <div class="sidebar-sub">Personal AI OS</div>
     </div>
   </div>
 
   <nav class="sidebar-nav">
-    <div class="snav-section">Workspace</div>
+    <div class="snav-section">Core</div>
     <div class="snav-item active" data-page="page-cmd">
-      <span class="snav-ic">⌂</span>Command Center
+      <span class="snav-ic">⌂</span>Home
     </div>
     <div class="snav-item" data-page="page-chat">
-      <span class="snav-ic">✦</span>AI Chat
+      <span class="snav-ic">✦</span>Chat
     </div>
+    <div class="snav-item" data-page="page-auto">
+      <span class="snav-ic">⚡</span>Agents
+    </div>
+
+    <div class="snav-section">Work</div>
     <div class="snav-item" data-page="page-work">
       <span class="snav-ic">🏢</span>Work — ZARA
     </div>
+    <div class="snav-item" data-page="page-biz">
+      <span class="snav-ic">📈</span>Projects &amp; Growth
+    </div>
 
-    <div class="snav-section">Life</div>
+    <div class="snav-section">Personal</div>
     <div class="snav-item" data-page="page-life">
-      <span class="snav-ic">🚉</span>Vie Quotidienne
+      <span class="snav-ic">🚉</span>Daily Life
     </div>
     <div class="snav-item" data-page="page-fin">
       <span class="snav-ic">💰</span>Finance
@@ -73,36 +85,40 @@
       <span class="snav-ic">🌍</span>Intelligence
     </div>
 
-    <div class="snav-section">Network</div>
+    <div class="snav-section">System</div>
     <div class="snav-item" data-page="page-inbox">
       <span class="snav-ic">📬</span>Communications
     </div>
-    <div class="snav-item" data-page="page-biz">
-      <span class="snav-ic">📈</span>Business &amp; Growth
-    </div>
-
-    <div class="snav-section">System</div>
-    <div class="snav-item" data-page="page-auto">
-      <span class="snav-ic">⚙️</span>Automation
-    </div>
     <div class="snav-item" data-page="page-mem">
-      <span class="snav-ic">🧠</span>Mémoire &amp; Config
+      <span class="snav-ic">🧠</span>Memory &amp; Config
     </div>
   </nav>
 
   <div class="sidebar-footer">
     <div class="sidebar-theme-row">
-      <button class="sidebar-theme-btn" id="themeLight">☀️ Clair</button>
-      <button class="sidebar-theme-btn" id="themeDark">🌙 Sombre</button>
+      <button class="sidebar-theme-btn" id="themeLight">☀️ Light</button>
+      <button class="sidebar-theme-btn" id="themeDark">🌙 Dark</button>
     </div>
     <div class="router-pill sidebar-status">
       <span class="dot dot-off" id="sidebarDot"></span>
       <span id="sidebarRouterLabel" style="font-size:11px">AI Router</span>
     </div>
-    <div class="nav-version">NEXORA v2 · 2026</div>
+    <div class="nav-version">NEXORA v3 · 2026</div>
   </div>
 
 </aside>
+
+<!-- ══ COMMAND PALETTE (Cmd+K) ══ -->
+<div class="cmd-palette-backdrop" id="cmdPaletteBackdrop"></div>
+<div class="cmd-palette" id="cmdPalette" role="dialog" aria-label="Command Palette">
+  <div class="cmd-palette-search">
+    <span class="cmd-palette-icon">⌘</span>
+    <input class="cmd-palette-input" id="cmdPaletteInput" type="text"
+      placeholder="Navigate, search, or run a command…" autocomplete="off" spellcheck="false">
+    <kbd class="cmd-palette-kbd">ESC</kbd>
+  </div>
+  <div class="cmd-palette-results" id="cmdPaletteResults"></div>
+</div>
 
 <!-- ══ PAGES ══ -->
 <main class="main">

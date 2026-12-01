@@ -2317,6 +2317,211 @@ el("exportMemBtn")?.addEventListener("click", () => {
   toast("📤 Export téléchargé");
 });
 
+// ══ COMMAND PALETTE ══════════════════════════════════════════════════════
+
+const CMD_PAGES = [
+  { id: "page-cmd", icon: "⌂", label: "Home", desc: "Dashboard & system overview" },
+  { id: "page-chat", icon: "💬", label: "Chat", desc: "AI conversation & LLM cascade" },
+  { id: "page-auto", icon: "⚡", label: "Agents", desc: "OpenClaw AI agent execution" },
+  { id: "page-work", icon: "👔", label: "Work — ZARA", desc: "ZARA logistics & delivery hub" },
+  { id: "page-biz", icon: "📈", label: "Projects & Growth", desc: "Business goals & KPIs" },
+  { id: "page-life", icon: "🌿", label: "Daily Life", desc: "Habits, tasks & personal feed" },
+  { id: "page-fin", icon: "💶", label: "Finance", desc: "Budget & financial tracking" },
+  { id: "page-intel", icon: "🧠", label: "Intelligence", desc: "Research, news & insights" },
+  { id: "page-inbox", icon: "📨", label: "Communications", desc: "Inbox, messages & alerts" },
+  { id: "page-mem", icon: "⚙️", label: "Memory & Config", desc: "Settings, tokens & audit log" },
+];
+
+const CMD_ACTIONS = [
+  {
+    icon: "☀️",
+    label: "Light Mode",
+    desc: "Switch to light theme",
+    action: () => applyTheme("light"),
+  },
+  {
+    icon: "🌙",
+    label: "Dark Mode",
+    desc: "Switch to dark theme",
+    action: () => applyTheme("dark"),
+  },
+  {
+    icon: "🗑",
+    label: "Clear Audit",
+    desc: "Wipe the audit log",
+    action: () => {
+      NXR.auditLog = [];
+      localStorage.removeItem("nxr_audit");
+      toast("🗑 Journal effacé");
+      renderAuditLog();
+    },
+  },
+  {
+    icon: "📤",
+    label: "Export Memory",
+    desc: "Download memory snapshot",
+    action: () => el("exportMemBtn")?.click(),
+  },
+];
+
+let cmdOpen = false;
+let cmdSelectedIdx = -1;
+let cmdCurrentItems = [];
+
+function openCmdPalette() {
+  cmdOpen = true;
+  cmdSelectedIdx = -1;
+  const backdrop = el("cmdPaletteBackdrop");
+  const palette = el("cmdPalette");
+  const input = el("cmdPaletteInput");
+  if (!backdrop || !palette) return;
+  backdrop.classList.add("open");
+  palette.classList.add("open");
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  renderCmdPaletteResults("");
+}
+
+function closeCmdPalette() {
+  cmdOpen = false;
+  cmdSelectedIdx = -1;
+  el("cmdPaletteBackdrop")?.classList.remove("open");
+  el("cmdPalette")?.classList.remove("open");
+}
+
+function renderCmdPaletteResults(query) {
+  const box = el("cmdPaletteResults");
+  if (!box) return;
+  const q = query.trim().toLowerCase();
+
+  const matchPages = CMD_PAGES.filter(
+    (p) =>
+      !q ||
+      p.label.toLowerCase().includes(q) ||
+      p.desc.toLowerCase().includes(q) ||
+      p.id.toLowerCase().includes(q),
+  );
+  const matchActions = CMD_ACTIONS.filter(
+    (a) => !q || a.label.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q),
+  );
+
+  cmdCurrentItems = [
+    ...matchPages.map((p) => ({ ...p, type: "page" })),
+    ...matchActions.map((a) => ({ ...a, type: "action" })),
+  ];
+
+  if (!cmdCurrentItems.length) {
+    box.innerHTML = `<div class="cmd-palette-empty">No results for "<em>${esc(query)}</em>"</div>`;
+    return;
+  }
+
+  let html = "";
+
+  if (matchPages.length) {
+    html += `<div class="cmd-palette-section">Navigation</div>`;
+    matchPages.forEach((p, i) => {
+      html += `<div class="cmd-palette-item${cmdSelectedIdx === i ? " selected" : ""}" data-idx="${i}" role="option">
+        <span class="cmd-palette-item-icon">${p.icon}</span>
+        <div class="cmd-palette-item-text">
+          <span class="cmd-palette-item-name">${esc(p.label)}</span>
+          <span class="cmd-palette-item-desc">${esc(p.desc)}</span>
+        </div>
+        <kbd class="cmd-palette-item-shortcut">↵</kbd>
+      </div>`;
+    });
+  }
+
+  if (matchActions.length) {
+    html += `<div class="cmd-palette-section">Actions</div>`;
+    matchActions.forEach((a, i) => {
+      const globalIdx = matchPages.length + i;
+      html += `<div class="cmd-palette-item${cmdSelectedIdx === globalIdx ? " selected" : ""}" data-idx="${globalIdx}" role="option">
+        <span class="cmd-palette-item-icon">${a.icon}</span>
+        <div class="cmd-palette-item-text">
+          <span class="cmd-palette-item-name">${esc(a.label)}</span>
+          <span class="cmd-palette-item-desc">${esc(a.desc)}</span>
+        </div>
+        <kbd class="cmd-palette-item-shortcut">↵</kbd>
+      </div>`;
+    });
+  }
+
+  box.innerHTML = html;
+
+  // Click listeners
+  box.querySelectorAll(".cmd-palette-item").forEach((item) => {
+    item.addEventListener("click", () => {
+      executeCmdItem(parseInt(item.dataset.idx, 10));
+    });
+    item.addEventListener("mouseenter", () => {
+      cmdSelectedIdx = parseInt(item.dataset.idx, 10);
+      highlightCmdItem();
+    });
+  });
+}
+
+function highlightCmdItem() {
+  const box = el("cmdPaletteResults");
+  if (!box) return;
+  box.querySelectorAll(".cmd-palette-item").forEach((item) => {
+    const idx = parseInt(item.dataset.idx, 10);
+    item.classList.toggle("selected", idx === cmdSelectedIdx);
+    if (idx === cmdSelectedIdx) {
+      item.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+function executeCmdItem(idx) {
+  const item = cmdCurrentItems[idx];
+  if (!item) return;
+  closeCmdPalette();
+  if (item.type === "page") {
+    showPage(item.id);
+  } else if (item.type === "action" && typeof item.action === "function") {
+    item.action();
+  }
+}
+
+// Global keyboard handler
+document.addEventListener("keydown", (e) => {
+  // Open: Cmd+K / Ctrl+K
+  if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+    e.preventDefault();
+    cmdOpen ? closeCmdPalette() : openCmdPalette();
+    return;
+  }
+  if (!cmdOpen) return;
+
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeCmdPalette();
+  } else if (e.key === "ArrowDown") {
+    e.preventDefault();
+    cmdSelectedIdx = Math.min(cmdSelectedIdx + 1, cmdCurrentItems.length - 1);
+    highlightCmdItem();
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    cmdSelectedIdx = Math.max(cmdSelectedIdx - 1, 0);
+    highlightCmdItem();
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (cmdSelectedIdx >= 0) executeCmdItem(cmdSelectedIdx);
+    else if (cmdCurrentItems.length > 0) executeCmdItem(0);
+  }
+});
+
+// Input handler
+el("cmdPaletteInput")?.addEventListener("input", (e) => {
+  cmdSelectedIdx = -1;
+  renderCmdPaletteResults(e.target.value);
+});
+
+// Backdrop click closes palette
+el("cmdPaletteBackdrop")?.addEventListener("click", closeCmdPalette);
+
 // ══ AUTO-REFRESH ══════════════════════════════════════════════════════════
 
 setInterval(() => {
