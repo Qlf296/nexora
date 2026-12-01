@@ -159,6 +159,9 @@ const allNavItems = document.querySelectorAll(
 const allTabs = document.querySelectorAll(".tab[data-page]");
 
 function showPage(pageId) {
+  // Auto-exit ZARA fullscreen when navigating away from Work
+  if (pageId !== "page-work") exitZaraFullscreen();
+
   // Show/hide pages
   allPages.forEach((p) => p.classList.toggle("active", p.id === pageId));
 
@@ -947,21 +950,40 @@ function injectZaraEmbedCSS(iframe) {
   }
 }
 
+// ── Fullscreen exit — always safe to call, even if not fullscreen ──
+function exitZaraFullscreen() {
+  const slot = el("zaraFrameWrap");
+  if (!slot?.classList.contains("wf-fullscreen")) return;
+  slot.classList.remove("wf-fullscreen");
+  document.body.classList.remove("wf-active");
+  document.body.style.overflow = "";
+  const expandBtn = el("toolExpandBtn");
+  if (expandBtn) {
+    expandBtn.textContent = "⤢";
+    expandBtn.title = "Plein écran";
+    expandBtn.setAttribute("aria-label", "Toggle fullscreen");
+  }
+}
+
 function toggleZaraFullscreen() {
   const slot = el("zaraFrameWrap");
   const btn = el("toolExpandBtn");
   if (!slot || !btn) return;
   const isFs = slot.classList.toggle("wf-fullscreen");
-  btn.textContent = isFs ? "✕" : "⤢";
-  btn.title = isFs ? "Quitter plein écran" : "Plein écran";
-  btn.setAttribute("aria-label", isFs ? "Exit fullscreen" : "Toggle fullscreen");
+  document.body.classList.toggle("wf-active", isFs);
   document.body.style.overflow = isFs ? "hidden" : "";
-  // In fullscreen: re-enable ZARA HUB's own nav (NEXORA nav is out of view).
-  // In normal mode: keep ZARA HUB nav hidden (NEXORA is the sole command center).
-  try {
-    const embedStyle = el("toolFrameInditex")?.contentDocument?.getElementById("nexora-embed-css");
-    if (embedStyle) embedStyle.disabled = isFs;
-  } catch (_) {}
+  if (isFs) {
+    btn.textContent = "✕";
+    btn.title = "Quitter plein écran";
+    btn.setAttribute("aria-label", "Exit fullscreen");
+  } else {
+    btn.textContent = "⤢";
+    btn.title = "Plein écran";
+    btn.setAttribute("aria-label", "Toggle fullscreen");
+  }
+  // Embed CSS stays ACTIVE in fullscreen — ZARA HUB nav stays hidden.
+  // NEXORA provides the ✕ exit button and ESC key as navigation routes.
+  // (Removing the old embed-CSS-disable that caused the "double ZARA work" bug)
 }
 
 // Single source of truth for all ZARA sections.
@@ -1229,8 +1251,9 @@ function wireWork() {
     if (panel) panel.hidden = !panel.hidden;
   });
 
-  // ── Fullscreen toggle — stays inside NEXORA (no new tab)
+  // ── Fullscreen toggle & exit button
   el("toolExpandBtn")?.addEventListener("click", toggleZaraFullscreen);
+  el("wfExitBtn")?.addEventListener("click", exitZaraFullscreen);
 
   // ── Inject embed CSS immediately if iframe already loaded
   injectZaraEmbedCSS(el("toolFrameInditex"));
@@ -2487,18 +2510,29 @@ function executeCmdItem(idx) {
 
 // Global keyboard handler
 document.addEventListener("keydown", (e) => {
-  // Open: Cmd+K / Ctrl+K
+  // ── Cmd+K / Ctrl+K → open/close palette ──
   if ((e.metaKey || e.ctrlKey) && e.key === "k") {
     e.preventDefault();
     cmdOpen ? closeCmdPalette() : openCmdPalette();
     return;
   }
+
+  // ── Escape → priority: palette first, then fullscreen ──
+  if (e.key === "Escape") {
+    if (cmdOpen) {
+      e.preventDefault();
+      closeCmdPalette();
+    } else if (document.getElementById("zaraFrameWrap")?.classList.contains("wf-fullscreen")) {
+      e.preventDefault();
+      exitZaraFullscreen();
+    }
+    return;
+  }
+
+  // ── Palette-only keys ──
   if (!cmdOpen) return;
 
-  if (e.key === "Escape") {
-    e.preventDefault();
-    closeCmdPalette();
-  } else if (e.key === "ArrowDown") {
+  if (e.key === "ArrowDown") {
     e.preventDefault();
     cmdSelectedIdx = Math.min(cmdSelectedIdx + 1, cmdCurrentItems.length - 1);
     highlightCmdItem();

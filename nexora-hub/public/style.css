@@ -776,8 +776,7 @@ body.wf-active .work-nav-expand {
 .work-iframe-slot {
   margin-top: 10px;
   overflow: hidden;
-  /* No border. No background. No border-radius.
-     The iframe content flows as native NEXORA content. */
+  position: relative; /* needed so absolute children (exit btn) are relative to this */
 }
 .zara-iframe {
   width: 100%;
@@ -790,6 +789,30 @@ body.wf-active .work-nav-expand {
   .zara-iframe { height: calc(100dvh - 248px); min-height: 340px; }
 }
 
+/* ── Fullscreen exit button — always reachable when fullscreen is active ── */
+.wf-exit-btn {
+  display: none; /* hidden by default; shown via body.wf-active */
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top, 14px));
+  right: 14px;
+  z-index: 260; /* above fixed slot at 250 */
+  align-items: center; gap: 6px;
+  background: rgba(10,14,32,.82);
+  color: var(--txt);
+  border: 1px solid var(--cb);
+  border-radius: 20px;
+  padding: 7px 14px 7px 10px;
+  font-size: 13px; font-weight: 700; font-family: inherit;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: 0 4px 16px rgba(0,0,0,.45);
+  transition: background .15s, border-color .15s;
+  white-space: nowrap;
+}
+.wf-exit-btn:hover { background: rgba(239,68,68,.22); border-color: rgba(239,68,68,.5); color: #f87171; }
+.wf-exit-btn:active { transform: scale(.95); }
+body.wf-active .wf-exit-btn { display: flex; }
+
 /* ── Fullscreen mode: slot expands to cover entire viewport ── */
 .work-iframe-slot.wf-fullscreen {
   position: fixed;
@@ -797,19 +820,11 @@ body.wf-active .work-nav-expand {
   margin: 0;
   z-index: 250;
   background: var(--bg);
+  overflow: hidden;
 }
 .work-iframe-slot.wf-fullscreen .zara-iframe {
   height: 100dvh !important;
   min-height: unset !important;
-}
-/* Fullscreen pill overlay — pills reappear as a floating bar at the top */
-.work-iframe-slot.wf-fullscreen::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: env(safe-area-inset-top, 0px);
-  background: var(--bg);
-  z-index: 1;
 }
 
 /* ══ STAFF MESSAGE BOTTOM SHEET ════════════════════════════════════════════ */
