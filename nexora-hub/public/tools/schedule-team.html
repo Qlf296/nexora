@@ -2,375 +2,1321 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Schedule — Test Management</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>ZARA Utrecht — Auto-Scheduler</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root{
-  --bg:#0b0f17;--panel:#111726;--p2:#0f1420;
-  --border:#1e2840;--text:#e7ebf3;--dim:#6b7693;
-  --accent:#5b8cff;--free:#35d08f;--pro:#ff9f43;--danger:#ff5a6e;
-  --r:12px;
+  --bg:#0b0f17;--panel:#111726;--p2:#0d1220;--p3:#151e30;
+  --border:#1e2840;--border2:#2a3756;--text:#e7ebf3;--dim:#6b7693;--dim2:#2d3f60;
+  --accent:#5b8cff;--green:#35d08f;--orange:#ff9f43;--red:#ff5a6e;--purple:#a78bfa;
+  --r:10px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-  background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
-.nav{display:flex;align-items:center;justify-content:space-between;
-  padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--border);
-  position:sticky;top:0;z-index:10}
-.nav-brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
-.nav-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);
-  box-shadow:0 0 8px var(--accent)}
-.nav-back{color:var(--dim);font-size:12px;text-decoration:none;
-  padding:5px 11px;border:1px solid var(--border);border-radius:8px;
-  transition:color .15s,border-color .15s}
+  background:var(--bg);color:var(--text);font-size:14px;display:flex;flex-direction:column}
+
+/* NAV ----------------------------------------------------------------- */
+.nav{flex-shrink:0;display:flex;align-items:center;gap:10px;
+  padding:9px 14px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.nav-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 7px var(--accent);flex-shrink:0}
+.nav-title{font-weight:700;font-size:13px;white-space:nowrap}
+.week-nav{display:flex;align-items:center;gap:5px;margin-left:auto}
+.week-label{font-size:12px;color:var(--text);min-width:170px;text-align:center;font-weight:600;
+  background:var(--p2);border:1px solid var(--border);border-radius:7px;padding:5px 10px}
+.btn-wk{background:none;border:1px solid var(--border);color:var(--dim);border-radius:7px;
+  padding:5px 10px;font-size:12px;cursor:pointer;transition:color .15s,border-color .15s;font-family:inherit}
+.btn-wk:hover{color:var(--text);border-color:var(--accent)}
+.nav-back{color:var(--dim);font-size:11px;text-decoration:none;padding:5px 11px;
+  border:1px solid var(--border);border-radius:8px;white-space:nowrap;
+  transition:color .15s,border-color .15s;cursor:pointer;background:none;font-family:inherit}
 .nav-back:hover{color:var(--text);border-color:var(--accent)}
-.wrap{max-width:1100px;margin:0 auto;padding:20px 20px 40px}
+.avail-pill{font-size:10px;padding:4px 9px;border-radius:999px;border:1px solid var(--border);
+  color:var(--dim);background:var(--p2);cursor:pointer;white-space:nowrap;font-family:inherit}
+.avail-pill.ok {color:var(--green);border-color:rgba(53,208,143,.35)}
+.avail-pill.err{color:var(--orange);border-color:rgba(255,159,67,.35)}
+.avail-pill.fetching{color:var(--accent);border-color:rgba(91,140,255,.35)}
 
-/* KPI */
-.kpi-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.kpi{flex:1;min-width:130px;background:var(--p2);border:1px solid var(--border);
-  border-radius:var(--r);padding:14px 16px}
-.kpi-val{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
-.kpi-lbl{font-size:11px;color:var(--dim);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
-.green{color:var(--free)}.orange{color:var(--pro)}.red{color:var(--danger)}.blue{color:var(--accent)}
+/* MAIN SCROLL ---------------------------------------------------------- */
+.main{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.wrap{max-width:1300px;margin:0 auto;padding:12px 12px 48px}
 
-/* Tabs */
-.tabs{display:flex;gap:2px;background:var(--p2);padding:4px;border-radius:11px;
-  margin-bottom:16px;border:1px solid var(--border)}
-.tab{flex:1;text-align:center;padding:8px 10px;border-radius:9px;
-  font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s,color .15s;
-  color:var(--dim);border:none;background:none;font-family:inherit}
-.tab.active{background:var(--panel);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.3)}
+/* TABS ----------------------------------------------------------------- */
+.tabs{display:flex;gap:2px;background:var(--p2);padding:3px;border-radius:11px;
+  margin-bottom:12px;border:1px solid var(--border)}
+.tab{flex:1;text-align:center;padding:7px 6px;border-radius:9px;
+  font-size:11.5px;font-weight:600;cursor:pointer;transition:background .15s,color .15s;
+  color:var(--dim);border:none;background:none;font-family:inherit;white-space:nowrap}
+.tab.active{background:var(--panel);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.view{display:none}.view.active{display:block}
 
-/* Section */
-.section{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);
-  padding:18px;margin-bottom:16px}
-h2{font-size:15px;font-weight:600;margin-bottom:14px}
-
-/* Task list */
-.task-item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;
-  border-bottom:1px solid var(--border)}
-.task-item:last-child{border-bottom:none}
-.task-check{width:18px;height:18px;border:2px solid var(--border);border-radius:5px;
-  flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  margin-top:2px;transition:background .15s,border-color .15s}
-.task-check.done{background:var(--free);border-color:var(--free)}
-.task-check.done::after{content:'✓';font-size:11px;color:#fff;font-weight:700}
-.task-body{flex:1;min-width:0}
-.task-title{font-size:13px;font-weight:500;line-height:1.4}
-.task-title.done{text-decoration:line-through;color:var(--dim)}
-.task-meta{display:flex;gap:7px;margin-top:5px;flex-wrap:wrap;align-items:center}
-.badge{font-size:10px;padding:2px 7px;border-radius:999px;font-weight:600;
-  text-transform:uppercase;letter-spacing:.3px;border:1px solid transparent}
-.b-critical{background:rgba(255,90,110,.12);color:var(--danger);border-color:rgba(255,90,110,.25)}
-.b-high    {background:rgba(255,159,67,.12);color:var(--pro);border-color:rgba(255,159,67,.25)}
-.b-medium  {background:rgba(91,140,255,.12);color:var(--accent);border-color:rgba(91,140,255,.25)}
-.b-low     {background:rgba(53,208,143,.1);color:var(--free);border-color:rgba(53,208,143,.2)}
-.b-pass    {background:rgba(53,208,143,.12);color:var(--free);border-color:rgba(53,208,143,.25)}
-.b-fail    {background:rgba(255,90,110,.12);color:var(--danger);border-color:rgba(255,90,110,.25)}
-.b-pend    {background:rgba(107,118,147,.1);color:var(--dim);border-color:var(--border)}
-.assign{font-size:11px;color:var(--dim)}
-
-/* Sprint progress */
-.sprint-bar{background:var(--p2);border-radius:999px;height:8px;overflow:hidden;margin:8px 0}
-.sprint-fill{height:100%;border-radius:999px;background:var(--accent);transition:width .4s}
-.sprint-info{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}
-
-/* Add form */
-.add-form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-end}
-.add-form input,.add-form select{background:var(--p2);border:1px solid var(--border);
-  border-radius:9px;color:var(--text);padding:8px 11px;font-size:13px;font-family:inherit}
-.add-form input{flex:1;min-width:180px}
-.add-form input:focus,.add-form select:focus{outline:none;border-color:var(--accent)}
-.btn{padding:8px 14px;border-radius:9px;border:1px solid var(--border);
-  background:var(--p2);color:var(--text);font-size:12.5px;font-family:inherit;
-  cursor:pointer;transition:border-color .15s}
+/* CONTROL PANEL -------------------------------------------------------- */
+.ctrl{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);
+  padding:13px 15px;margin-bottom:12px}
+.ctrl-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.ctrl-group{display:flex;flex-direction:column;gap:4px}
+.ctrl-label{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.ctrl-input{background:var(--p2);border:1px solid var(--border);border-radius:8px;
+  color:var(--text);padding:7px 10px;font-size:13px;font-family:inherit;width:88px;
+  font-variant-numeric:tabular-nums}
+.ctrl-input:focus{outline:none;border-color:var(--accent)}
+.btn-gen{padding:9px 20px;border-radius:9px;
+  background:linear-gradient(135deg,#4a7cff,#7c3aed);
+  border:none;color:#fff;font-size:13px;font-weight:700;font-family:inherit;
+  cursor:pointer;transition:opacity .15s;white-space:nowrap;letter-spacing:.2px}
+.btn-gen:hover{opacity:.88}
+.btn-gen:active{opacity:.7}
+.btn{padding:7px 13px;border-radius:8px;border:1px solid var(--border);
+  background:var(--p2);color:var(--text);font-size:12px;font-family:inherit;
+  cursor:pointer;transition:border-color .15s,color .15s,background .15s;white-space:nowrap}
 .btn:hover{border-color:var(--accent);color:var(--accent)}
-.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-.btn-primary:hover{opacity:.88;color:#fff}
-.btn-sm{padding:4px 10px;font-size:11px}
-.btn-danger{border-color:rgba(255,90,110,.3);color:var(--danger)}
-.btn-danger:hover{background:rgba(255,90,110,.1);border-color:var(--danger)}
+.btn-sm{padding:4px 9px;font-size:11px}
+.btn-danger{border-color:rgba(255,90,110,.3);color:var(--red)}
+.btn-danger:hover{background:rgba(255,90,110,.1);border-color:var(--red)}
+.btn-success{background:var(--green);border-color:var(--green);color:#0a2010;font-weight:700}
+.btn-success:hover{opacity:.88;color:#0a2010}
+.ctrl-sep{width:1px;height:40px;background:var(--border);align-self:center;flex-shrink:0}
 
-/* Test cases */
-.test-row{display:flex;align-items:center;gap:10px;padding:9px 0;
-  border-bottom:1px solid var(--border);font-size:12.5px}
-.test-row:last-child{border-bottom:none}
-.test-id{font-size:11px;color:var(--dim);min-width:50px;font-variant-numeric:tabular-nums}
-.test-name{flex:1}
-.test-result select{background:var(--p2);border:1px solid var(--border);border-radius:7px;
-  color:var(--text);padding:4px 7px;font-size:11.5px;font-family:inherit;cursor:pointer}
-.test-result select:focus{outline:none;border-color:var(--accent)}
+/* ALERTS --------------------------------------------------------------- */
+.alerts{margin-bottom:12px}
+.alert{display:flex;gap:8px;align-items:flex-start;padding:8px 12px;border-radius:9px;
+  font-size:12px;border:1px solid;margin-bottom:6px;line-height:1.5}
+.alert:last-child{margin-bottom:0}
+.alert-warn{background:rgba(255,159,67,.1);border-color:rgba(255,159,67,.3);color:#fcd34d}
+.alert-err {background:rgba(255,90,110,.1);border-color:rgba(255,90,110,.3);color:#fca5a5}
+.alert-ok  {background:rgba(53,208,143,.1);border-color:rgba(53,208,143,.3);color:#6ee7b7}
+.alert-info{background:rgba(91,140,255,.08);border-color:rgba(91,140,255,.25);color:#93c5fd}
+.alert-icon{flex-shrink:0;font-size:13px;margin-top:1px}
 
-/* Empty state */
-.empty{text-align:center;padding:32px 16px;color:var(--dim);font-size:13px}
+/* KPI ROW -------------------------------------------------------------- */
+.kpis{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+.kpi{flex:1;min-width:90px;background:var(--p2);border:1px solid var(--border);
+  border-radius:var(--r);padding:11px 13px;text-align:center}
+.kpi-val{font-size:21px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi-lbl{font-size:9.5px;color:var(--dim);margin-top:3px;text-transform:uppercase;letter-spacing:.4px}
+.c-blue{color:var(--accent)}.c-green{color:var(--green)}.c-orange{color:var(--orange)}.c-red{color:var(--red)}.c-purple{color:var(--purple)}
 
-[hidden]{display:none!important}
+/* FILTER BAR ----------------------------------------------------------- */
+.filter-bar{display:flex;gap:7px;align-items:center;margin-bottom:9px;flex-wrap:wrap}
+.filter-lbl{font-size:11px;color:var(--dim)}
+.fpill{font-size:11px;padding:4px 11px;border-radius:999px;
+  border:1px solid var(--border);background:none;color:var(--dim);
+  cursor:pointer;font-family:inherit;transition:all .15s}
+.fpill.on{background:rgba(91,140,255,.15);border-color:var(--accent);color:var(--accent)}
 
-.view{display:none}
-.view.active{display:block}
+/* ABSENCE CHIPS -------------------------------------------------------- */
+.abs-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.abs-chip{display:flex;align-items:center;gap:5px;background:rgba(255,90,110,.12);
+  border:1px solid rgba(255,90,110,.3);border-radius:999px;padding:3px 10px;
+  font-size:11px;color:#fca5a5}
+.abs-chip button{background:none;border:none;color:#fca5a5;cursor:pointer;padding:0;
+  font-size:12px;line-height:1;opacity:.7}
+.abs-chip button:hover{opacity:1}
+.abs-add{background:none;border:1px dashed var(--border);color:var(--dim);border-radius:999px;
+  padding:3px 10px;font-size:11px;cursor:pointer;font-family:inherit;transition:border-color .15s,color .15s}
+.abs-add:hover{border-color:var(--red);color:var(--red)}
+
+/* GRID ----------------------------------------------------------------- */
+.grid-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;
+  border-radius:var(--r);border:1px solid var(--border);background:var(--panel)}
+.sched-tbl{width:100%;border-collapse:collapse;min-width:760px}
+.sched-tbl th{background:var(--p2);font-size:10.5px;font-weight:700;color:var(--dim);
+  padding:8px 6px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;
+  border-bottom:2px solid var(--border);position:sticky;top:0;z-index:2;text-align:center}
+.sched-tbl th.th-name{text-align:left;position:sticky;left:0;z-index:3;background:var(--p2);
+  min-width:155px;padding-left:12px}
+.sched-tbl .th-day{min-width:94px}
+.sched-tbl .th-hrs{min-width:52px;text-align:right;padding-right:10px}
+.th-day-date{font-size:9px;font-weight:400;color:var(--dim2);display:block;margin-top:2px}
+.th-day.dc1-day{color:var(--accent);border-bottom-color:var(--accent)}
+.sched-tbl td{padding:3px 3px;border-bottom:1px solid var(--dim2);vertical-align:middle}
+.sched-tbl tr:last-child td{border-bottom:none}
+.sched-tbl td.td-name{position:sticky;left:0;background:var(--panel);z-index:1;
+  padding:5px 10px;min-width:155px}
+.sched-tbl tr:hover td.td-name{background:var(--p3)}
+.sched-tbl tr:hover td{background:rgba(91,140,255,.035)}
+.sched-tbl tr:hover td.td-name{background:var(--p3)}
+.sname{font-size:12px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;max-width:140px}
+.smeta{font-size:9.5px;color:var(--dim);margin-top:1px}
+.role-pill{display:inline-block;font-size:8.5px;padding:1px 5px;border-radius:4px;font-weight:700;margin-right:3px}
+.role-tl {background:rgba(91,140,255,.2);color:var(--accent)}
+.role-stl{background:rgba(167,139,250,.2);color:var(--purple)}
+.td-hrs{font-size:11px;color:var(--dim);text-align:right;padding-right:9px!important;
+  white-space:nowrap;font-variant-numeric:tabular-nums;min-width:52px}
+.td-hrs.c-green{color:var(--green)}.td-hrs.c-orange{color:var(--orange)}.td-hrs.c-red{color:var(--red)}
+
+/* SHIFT SELECT --------------------------------------------------------- */
+.sh{-webkit-appearance:none;appearance:none;border:1px solid transparent;border-radius:7px;
+  padding:5px 5px;font-size:10.5px;font-weight:700;font-family:inherit;
+  cursor:pointer;text-align:center;width:100%;transition:border-color .15s;
+  -webkit-text-size-adjust:none}
+.sh:focus{outline:2px solid var(--accent);outline-offset:1px}
+.sh.sv-R    {background:rgba(30,40,70,.4);color:var(--dim);border-color:transparent}
+.sh.sv-DC1  {background:rgba(91,140,255,.22);color:#93c5fd;border-color:rgba(91,140,255,.3)}
+.sh.sv-M06,
+.sh.sv-M07,
+.sh.sv-M08  {background:rgba(53,208,143,.18);color:#6ee7b7;border-color:rgba(53,208,143,.2)}
+.sh.sv-M09,
+.sh.sv-MID  {background:rgba(255,159,67,.16);color:#fcd34d;border-color:rgba(255,159,67,.2)}
+.sh.sv-A13,
+.sh.sv-A14  {background:rgba(255,100,100,.16);color:#fca5a5;border-color:rgba(255,100,100,.2)}
+.sh.sv-P4M,
+.sh.sv-P4A  {background:rgba(107,118,147,.15);color:var(--dim);border-color:transparent}
+.sh.sv-SPLIT{background:rgba(167,139,250,.18);color:#c4b5fd;border-color:rgba(167,139,250,.2)}
+.sh.sv-ABS,
+.sh.sv-SICK {background:rgba(255,90,110,.2);color:#fca5a5;border-color:rgba(255,90,110,.4)}
+
+/* TOTAL ROW ------------------------------------------------------------ */
+.total-row td{background:var(--p2)!important;font-size:11px;font-weight:700;
+  text-align:center;padding:8px 3px!important;border-top:2px solid var(--border)!important;
+  border-bottom:none!important;color:var(--dim);font-variant-numeric:tabular-nums}
+.total-row td:first-child{text-align:left;padding-left:12px!important}
+.total-row td.ok  {color:var(--green)}
+.total-row td.warn{color:var(--orange)}
+.total-row td.low {color:var(--red)}
+
+/* STAFF TAB ------------------------------------------------------------ */
+.staff-tbl-wrap{overflow-x:auto;border-radius:var(--r);border:1px solid var(--border);background:var(--panel)}
+.staff-tbl{width:100%;border-collapse:collapse;font-size:12px;min-width:700px}
+.staff-tbl th{background:var(--p2);font-size:10px;font-weight:600;color:var(--dim);
+  padding:8px 10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:2px solid var(--border);
+  white-space:nowrap;text-align:left}
+.staff-tbl td{padding:7px 9px;border-bottom:1px solid var(--dim2);vertical-align:middle}
+.staff-tbl tr:last-child td{border-bottom:none}
+.staff-tbl tr:hover td{background:rgba(91,140,255,.04)}
+.skills-stars{letter-spacing:1px;font-size:11px}
+.inline-sel,.inline-num{background:var(--p2);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);padding:3px 7px;font-size:11px;font-family:inherit}
+.inline-sel:focus,.inline-num:focus{outline:none;border-color:var(--accent)}
+.inline-num{width:52px;font-variant-numeric:tabular-nums;-webkit-appearance:none}
+.tog{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;
+  padding:3px 9px;border-radius:999px;border:1px solid;cursor:pointer;font-family:inherit;transition:all .15s}
+.tog.on {background:rgba(53,208,143,.15);color:var(--green);border-color:rgba(53,208,143,.3)}
+.tog.off{background:rgba(107,118,147,.1);color:var(--dim);border-color:var(--border)}
+.dept-badge{display:inline-block;font-size:9px;padding:2px 7px;border-radius:5px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.3px}
+.d-stock  {background:rgba(91,140,255,.15);color:var(--accent)}
+.d-floor  {background:rgba(53,208,143,.12);color:var(--green)}
+.d-cashier{background:rgba(167,139,250,.15);color:var(--purple)}
+.d-all    {background:rgba(255,159,67,.12);color:var(--orange)}
+
+/* EXPORT TAB ----------------------------------------------------------- */
+.export-box{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.export-title{font-size:13px;font-weight:700;margin-bottom:12px}
+.export-opts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-end}
+.export-preview{overflow-x:auto;border-radius:9px;border:1px solid var(--border);margin-top:14px}
+.exp-tbl{width:100%;border-collapse:collapse;font-size:11px;min-width:900px}
+.exp-tbl th{background:var(--p2);padding:7px 9px;font-weight:600;text-align:left;
+  border-bottom:1px solid var(--border);color:var(--dim);font-size:10px;text-transform:uppercase;white-space:nowrap}
+.exp-tbl td{padding:6px 9px;border-bottom:1px solid var(--dim2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.exp-tbl tr:last-child td{border-bottom:none}
+.exp-tbl .off{color:var(--dim)}
+.exp-tbl .total-col{font-weight:700;color:var(--green)}
+
+/* ABSENCE MODAL -------------------------------------------------------- */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;
+  -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
+  align-items:center;justify-content:center;padding:16px}
+.modal-bg.open{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border2);border-radius:14px;
+  padding:20px;width:min(380px,100%);max-height:80vh;overflow-y:auto}
+.modal h3{font-size:14px;font-weight:700;margin-bottom:14px}
+.modal-staff-item{display:flex;align-items:center;gap:10px;padding:8px 0;
+  border-bottom:1px solid var(--border)}
+.modal-staff-item:last-child{border-bottom:none}
+.modal-staff-name{flex:1;font-size:13px}
+.modal-staff-info{font-size:11px;color:var(--dim)}
+.modal-close{position:absolute;top:14px;right:14px;background:none;border:1px solid var(--border);
+  color:var(--dim);border-radius:7px;padding:5px 9px;font-size:12px;cursor:pointer;font-family:inherit}
+
+/* SECTION HEADER ------------------------------------------------------- */
+.sh2{display:flex;align-items:center;gap:10px;margin-bottom:11px;flex-wrap:wrap}
+.sh2 h2{font-size:13px;font-weight:700}
+.sh2-actions{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap}
+
+/* EMPTY STATE ---------------------------------------------------------- */
+.empty{text-align:center;padding:36px 20px;color:var(--dim);font-size:13px}
+.empty-icon{font-size:36px;margin-bottom:10px}
+
+/* RESPONSIVE ----------------------------------------------------------- */
+@media(max-width:600px){
+  .nav-title{font-size:12px}
+  .week-label{min-width:140px;font-size:11px}
+  .ctrl-input{width:70px}
+  .tab{font-size:10.5px;padding:6px 4px}
+  .kpi{min-width:75px;padding:9px 10px}
+  .kpi-val{font-size:18px}
+  .sh{font-size:9.5px;padding:4px 3px}
+}
 </style>
 </head>
 <body>
 
+<!-- NAV ---------------------------------------------------------------- -->
 <nav class="nav">
-  <div class="nav-brand">
-    <span class="nav-dot"></span>
-    Schedule — Test Management
+  <span class="nav-dot"></span>
+  <span class="nav-title">ZARA Utrecht — Auto-Scheduler</span>
+  <div class="week-nav">
+    <button class="btn-wk" onclick="shiftWeek(-1)">‹</button>
+    <span class="week-label" id="weekLabel">…</span>
+    <button class="btn-wk" onclick="shiftWeek(1)">›</button>
   </div>
-  <a class="nav-back" href="javascript:history.back()">← NEXORA</a>
+  <button class="avail-pill" id="availPill" onclick="fetchAvailability()">⟳ Synchroniser</button>
+  <button class="nav-back" onclick="goBack()">← ZARA HUB</button>
 </nav>
 
+<!-- MAIN --------------------------------------------------------------- -->
+<div class="main">
 <div class="wrap">
 
-  <!-- KPIs -->
-  <div class="kpi-row">
-    <div class="kpi"><div class="kpi-val blue"  id="kpiTotal">0</div><div class="kpi-lbl">Tâches totales</div></div>
-    <div class="kpi"><div class="kpi-val green"  id="kpiDone">0</div><div class="kpi-lbl">Terminées</div></div>
-    <div class="kpi"><div class="kpi-val orange" id="kpiPending">0</div><div class="kpi-lbl">En cours</div></div>
-    <div class="kpi"><div class="kpi-val green"  id="kpiPassRate">—</div><div class="kpi-lbl">Tests passés</div></div>
-  </div>
-
-  <!-- Tabs -->
+  <!-- TABS -->
   <div class="tabs">
-    <button class="tab active" onclick="switchTab('tasks',this)">📋 Tâches Sprint</button>
-    <button class="tab"        onclick="switchTab('tests',this)">🧪 Cas de test</button>
-    <button class="tab"        onclick="switchTab('sprint',this)">📊 Sprint Board</button>
+    <button class="tab active" id="tab-plan"   onclick="switchTab('plan',this)">⚡ Planning Auto</button>
+    <button class="tab"        id="tab-grid"   onclick="switchTab('grid',this)">📋 Grille</button>
+    <button class="tab"        id="tab-staff"  onclick="switchTab('staff',this)">👥 Équipe</button>
+    <button class="tab"        id="tab-export" onclick="switchTab('export',this)">📤 Export</button>
   </div>
 
-  <!-- ── VIEW: TASKS ── -->
-  <div class="view active" id="viewTasks">
-    <div class="section">
-      <div class="add-form">
-        <input id="addTitle" placeholder="Nouvelle tâche…"/>
-        <select id="addPrio">
-          <option value="medium">Moyen</option>
-          <option value="high">Élevé</option>
-          <option value="critical">Critique</option>
-          <option value="low">Bas</option>
-        </select>
-        <select id="addAssign">
-          <option value="FA">Fatima</option>
-          <option value="LV">Lars</option>
-          <option value="PS">Priya</option>
-          <option value="DK">Daan</option>
-          <option value="MJ">Mia</option>
-        </select>
-        <button class="btn btn-primary" onclick="addTask()">+ Ajouter</button>
+  <!-- ═══════════════════════════════════════════════════════════════
+       TAB 1 — PLANNING AUTO
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="view active" id="view-plan">
+
+    <!-- Control Panel -->
+    <div class="ctrl">
+      <div class="ctrl-row">
+        <div class="ctrl-group">
+          <span class="ctrl-label">🕐 Heures PEP / sem.</span>
+          <input class="ctrl-input" id="inPep" type="number" min="40" max="400" value="120"/>
+        </div>
+        <div class="ctrl-sep"></div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">📦 DC1 Lundi</span>
+          <input class="ctrl-input" id="inDc1Mon" type="number" min="0" max="12" value="4"/>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">📦 DC1 Jeudi</span>
+          <input class="ctrl-input" id="inDc1Thu" type="number" min="0" max="12" value="4"/>
+        </div>
+        <div class="ctrl-sep"></div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">➕ Heures extra</span>
+          <input class="ctrl-input" id="inExtra" type="number" min="0" max="80" value="0"/>
+        </div>
+        <div class="ctrl-sep"></div>
+        <button class="btn-gen" id="btnGenerate" onclick="runGenerate()">⚡ Générer le Planning</button>
+        <button class="btn btn-sm" onclick="clearSchedule()">🗑 Effacer</button>
       </div>
-      <div id="taskList"></div>
-    </div>
-  </div>
 
-  <!-- ── VIEW: TESTS ── -->
-  <div class="view" id="viewTests">
-    <div class="section">
-      <div class="add-form">
-        <input id="addTestName" placeholder="Nom du cas de test…"/>
-        <select id="addTestMod">
-          <option>Module Auth</option>
-          <option>Module Planning</option>
-          <option>Module Rapports</option>
-          <option>Module API</option>
-          <option>Intégration</option>
-        </select>
-        <button class="btn btn-primary" onclick="addTest()">+ Ajouter</button>
+      <!-- Absences -->
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:11px">
+        <span class="ctrl-label">🤒 Absences / Maladie cette semaine</span>
+        <div class="abs-chips" id="absChips">
+          <button class="abs-add" onclick="openAbsModal()">+ Ajouter absence</button>
+        </div>
       </div>
-      <div id="testList"></div>
     </div>
-  </div>
 
-  <!-- ── VIEW: SPRINT ── -->
-  <div class="view" id="viewSprint">
-    <div class="section">
-      <h2>Sprint courant</h2>
-      <div class="sprint-info">
-        <span id="sprintLabel">Sprint — calcul…</span>
-        <span id="sprintPct">0%</span>
+    <!-- Alerts -->
+    <div class="alerts" id="alertsPanel"></div>
+
+    <!-- KPIs -->
+    <div class="kpis" id="kpiRow">
+      <div class="kpi"><div class="kpi-val c-blue"   id="kpiTotal">—</div><div class="kpi-lbl">Heures planifiées</div></div>
+      <div class="kpi"><div class="kpi-val c-green"  id="kpiPep">—</div><div class="kpi-lbl">PEP cible</div></div>
+      <div class="kpi"><div class="kpi-val c-purple" id="kpiDc1">—</div><div class="kpi-lbl">Shifts DC1</div></div>
+      <div class="kpi"><div class="kpi-val c-orange" id="kpiStaff">—</div><div class="kpi-lbl">Staff planifié</div></div>
+      <div class="kpi"><div class="kpi-val c-blue"   id="kpiCoverage">—</div><div class="kpi-lbl">Couverture</div></div>
+    </div>
+
+    <!-- Empty state -->
+    <div class="empty" id="planEmpty">
+      <div class="empty-icon">📅</div>
+      <div>Configurez les paramètres et cliquez sur <strong>⚡ Générer le Planning</strong></div>
+      <div style="margin-top:7px;font-size:11px">Disponibilités chargées depuis Google Sheets · Algorithme de contraintes ZARA Utrecht</div>
+    </div>
+
+  </div><!-- /view-plan -->
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       TAB 2 — GRILLE
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="view" id="view-grid">
+    <div class="sh2">
+      <h2>Planning hebdomadaire</h2>
+      <div class="filter-bar" style="margin:0">
+        <span class="filter-lbl">Filtre:</span>
+        <button class="fpill on"  id="fp-all"      onclick="setFilter('all',this)">Tous</button>
+        <button class="fpill"     id="fp-sched"    onclick="setFilter('sched',this)">Planifiés</button>
+        <button class="fpill"     id="fp-dc1"      onclick="setFilter('dc1',this)">DC1 uniquement</button>
       </div>
-      <div class="sprint-bar"><div class="sprint-fill" id="sprintFill" style="width:0"></div></div>
-      <div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px" id="boardCols"></div>
+      <div class="sh2-actions">
+        <button class="btn btn-sm" onclick="switchTab('export',document.getElementById('tab-export'))">📤 Export Excel</button>
+        <button class="btn btn-sm" onclick="saveGrid()">💾 Sauvegarder</button>
+      </div>
     </div>
-  </div>
+    <div class="grid-wrap">
+      <table class="sched-tbl" id="schedTable">
+        <thead id="schedHead"></thead>
+        <tbody id="schedBody"></tbody>
+        <tfoot id="schedFoot"></tfoot>
+      </table>
+    </div>
+  </div><!-- /view-grid -->
 
+  <!-- ═══════════════════════════════════════════════════════════════
+       TAB 3 — ÉQUIPE
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="view" id="view-staff">
+    <div class="sh2">
+      <h2>Base Équipe — ZARA Utrecht (35 membres)</h2>
+      <div class="sh2-actions">
+        <button class="btn btn-sm" onclick="saveStaffOverrides()">💾 Sauvegarder</button>
+      </div>
+    </div>
+    <div class="staff-tbl-wrap">
+      <table class="staff-tbl" id="staffTable">
+        <thead>
+          <tr>
+            <th>Badge</th>
+            <th>Nom</th>
+            <th>Rôle</th>
+            <th>Contrat h/sem.</th>
+            <th>Département</th>
+            <th>Niveau</th>
+            <th>Ouverture 06h</th>
+            <th>Fermeture 22h</th>
+            <th>Indisponibilités</th>
+          </tr>
+        </thead>
+        <tbody id="staffBody"></tbody>
+      </table>
+    </div>
+  </div><!-- /view-staff -->
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       TAB 4 — EXPORT
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="view" id="view-export">
+    <div class="export-box">
+      <div class="export-title">Export Planning — Format UTRECHT1</div>
+      <div class="export-opts">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Code Magasin</span>
+          <input class="ctrl-input" id="exStore" value="UTRECHT1" style="width:110px"/>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">Format</span>
+          <select class="inline-sel" id="exFormat">
+            <option value="weekly">Hebdomadaire (1 ligne/personne)</option>
+            <option value="daily">Journalier (1 ligne/poste)</option>
+          </select>
+        </div>
+        <button class="btn-gen" onclick="exportExcel()" style="padding:9px 16px">⬇ Exporter .xlsx</button>
+        <button class="btn btn-sm" onclick="renderExportPreview()">🔄 Aperçu</button>
+      </div>
+      <div class="export-preview">
+        <table class="exp-tbl" id="expTable">
+          <thead id="expHead"></thead>
+          <tbody id="expBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div><!-- /view-export -->
+
+</div><!-- /wrap -->
+</div><!-- /main -->
+
+<!-- ABSENCE MODAL ------------------------------------------------------ -->
+<div class="modal-bg" id="absModal">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeAbsModal()">✕</button>
+    <h3>🤒 Marquer Absence / Maladie</h3>
+    <div id="absModalList"></div>
+  </div>
 </div>
 
 <script>
-const SKEY = 'nexora_schedule_v2';
-let state = {tasks:[], tests:[]};
-try{ state = JSON.parse(localStorage.getItem(SKEY)||'{}'); }catch(e){}
-if(!state.tasks) state.tasks=[];
-if(!state.tests)  state.tests=[];
+/* ======================================================================
+   SHIFT DEFINITIONS
+====================================================================== */
+const SHIFTS = {
+  'R':     {label:'Repos',         start:null,  end:null,  startH:null, endH:null, hours:0 },
+  'DC1':   {label:'DC1 06-14',     start:'06:00',end:'14:00',startH:6,  endH:14,  hours:8 },
+  'M06':   {label:'06:00-14:00',   start:'06:00',end:'14:00',startH:6,  endH:14,  hours:8 },
+  'M07':   {label:'07:00-15:00',   start:'07:00',end:'15:00',startH:7,  endH:15,  hours:8 },
+  'M08':   {label:'08:00-16:00',   start:'08:00',end:'16:00',startH:8,  endH:16,  hours:8 },
+  'M09':   {label:'09:00-17:00',   start:'09:00',end:'17:00',startH:9,  endH:17,  hours:8 },
+  'MID':   {label:'10:00-18:00',   start:'10:00',end:'18:00',startH:10, endH:18,  hours:8 },
+  'A13':   {label:'13:00-21:00',   start:'13:00',end:'21:00',startH:13, endH:21,  hours:8 },
+  'A14':   {label:'14:00-22:00',   start:'14:00',end:'22:00',startH:14, endH:22,  hours:8 },
+  'P4M':   {label:'08:00-12:00',   start:'08:00',end:'12:00',startH:8,  endH:12,  hours:4 },
+  'P4A':   {label:'14:00-18:00',   start:'14:00',end:'18:00',startH:14, endH:18,  hours:4 },
+  'SPLIT': {label:'09-13|17-21',   start:'09:00',end:'21:00',startH:9,  endH:21,  hours:8 },
+  'ABS':   {label:'Absent',        start:null,  end:null,  startH:null, endH:null, hours:0 },
+  'SICK':  {label:'Maladie',       start:null,  end:null,  startH:null, endH:null, hours:0 },
+};
+const SHIFT_OPTS = Object.keys(SHIFTS);
 
-// Seed default data if empty
-if(state.tasks.length===0){
-  state.tasks=[
-    {id:1,title:'Configurer pipeline CI/CD pour nexora-hub',prio:'high',assign:'LV',done:true},
-    {id:2,title:'Mettre à jour le planning Utrecht semaine 46',prio:'critical',assign:'FA',done:false},
-    {id:3,title:'Revue du code module schedule-team',prio:'medium',assign:'PS',done:false},
-    {id:4,title:'Corriger le bug NaN sur le widget router',prio:'critical',assign:'DK',done:true},
-    {id:5,title:'Documenter les routes API /tools/*',prio:'low',assign:'MJ',done:false},
-    {id:6,title:'Test de charge Docker compose VPS',prio:'high',assign:'LV',done:false},
+/* ======================================================================
+   STAFF DATABASE — 35 membres (source: team-availability.json + extensions)
+   unavail: { dayIndex: 'off'|'partial' }  — 0=Lundi … 6=Dimanche
+====================================================================== */
+const STAFF_DB = [
+  {id:795, name:'Belkacem Halim',          badge:'400795',role:'TL', email:'halimbelkacem27@gmail.com',       contract:38,dept:'all',    skills:5,can_open:true, can_close:true, unavail:{}},
+  {id:248, name:'Storozhuk Natalia',       badge:'400248',role:'STL',email:'Storozhuk.natasha0333@gmail.com',contract:38,dept:'all',    skills:5,can_open:true, can_close:true, unavail:{}},
+  {id:141, name:'Liutkin Oleksandr',       badge:'400141',role:null, email:'liutkin0603@gmail.com',           contract:38,dept:'stock',  skills:4,can_open:true, can_close:false,unavail:{}},
+  {id:360, name:'Hatemi MJ Hazem',         badge:'400360',role:null, email:'hazimmj5@gmail.com',              contract:38,dept:'floor',  skills:4,can_open:true, can_close:true, unavail:{}},
+  {id:559, name:'Pidperyhora Nataliia',    badge:'400559',role:null, email:'nataliiasymchych@gmail.com',      contract:32,dept:'floor',  skills:4,can_open:false,can_close:true, unavail:{}},
+  {id:734, name:'Fastova Tetiana',         badge:'400734',role:null, email:'tatanafastova7@gmail.com',        contract:32,dept:'floor',  skills:3,can_open:false,can_close:false,unavail:{2:'off'}},
+  {id:812, name:'Mosiienko Ivan',          badge:'400812',role:null, email:'vanamosienko19@gmail.com',        contract:38,dept:'stock',  skills:4,can_open:true, can_close:false,unavail:{}},
+  {id:890, name:'Kadachynov Serhii',       badge:'400890',role:null, email:'kadachigovs@gmail.com',           contract:38,dept:'stock',  skills:4,can_open:true, can_close:true, unavail:{}},
+  {id:991, name:'Alisawy Ali',             badge:'400991',role:null, email:'sksbbdjj@gmail.com',              contract:32,dept:'floor',  skills:3,can_open:false,can_close:true, unavail:{}},
+  {id:946, name:'Kozynets Roman',          badge:'400946',role:null, email:'romakozynets@gmail.com',          contract:32,dept:'stock',  skills:3,can_open:false,can_close:false,unavail:{}},
+  {id:139, name:'Kadachyhova Kateryna',    badge:'400139',role:null, email:'Kadachigovae@gmail.com',          contract:32,dept:'cashier',skills:3,can_open:false,can_close:false,unavail:{}},
+  {id:793, name:'Dolharova Anastasiia',    badge:'400793',role:null, email:'nastya.baranova8@gmail.com',      contract:32,dept:'floor',  skills:3,can_open:false,can_close:true, unavail:{}},
+  {id:428, name:'Kosov Iryna',             badge:'400428',role:null, email:'kosova.irina1984@gmail.com',      contract:32,dept:'floor',  skills:3,can_open:false,can_close:false,unavail:{}},
+  {id:827, name:'Potera Maksym',           badge:'400827',role:null, email:'maksimpotera@gmail.com',          contract:38,dept:'stock',  skills:4,can_open:true, can_close:true, unavail:{}},
+  {id:1006,name:'Poliukhovych Stanislav',  badge:'401006',role:null, email:'kripys.fochan@gmail.com',         contract:24,dept:'stock',  skills:3,can_open:false,can_close:false,unavail:{}},
+  {id:1007,name:'Titova Natalia',          badge:'401007',role:null, email:'Nataliti013@gmail.com',           contract:24,dept:'floor',  skills:3,can_open:false,can_close:false,unavail:{}},
+  {id:1053,name:'Pienov Daniel',           badge:'401053',role:null, email:'Penovdaniel16@gmail.com',         contract:24,dept:'stock',  skills:2,can_open:false,can_close:false,unavail:{}},
+  {id:1190,name:'Kosenko Luidmyla',        badge:'401190',role:null, email:'kosenko.ivanna@gmail.com',        contract:24,dept:'cashier',skills:3,can_open:false,can_close:false,unavail:{}},
+  {id:1243,name:'Shivangi Kumari Shaw',    badge:'401243',role:null, email:'Shivangi31july@gmail.com',         contract:24,dept:'floor',  skills:2,can_open:false,can_close:false,unavail:{}},
+  {id:1276,name:'Soumita Das',             badge:'401276',role:null, email:'Tinasoumita@gmail.com',           contract:24,dept:'floor',  skills:2,can_open:false,can_close:false,unavail:{2:'partial'}},
+  {id:1306,name:'Sofia Fyruk',             badge:'401306',role:null, email:'furyksofiia@gmail.com',           contract:24,dept:'floor',  skills:2,can_open:false,can_close:false,unavail:{}},
+  {id:1349,name:'Jessie Lim',              badge:'401349',role:null, email:'jessielim520@gmail.com',          contract:16,dept:'floor',  skills:2,can_open:false,can_close:false,unavail:{}},
+  {id:1378,name:'Maneesh Kelly',           badge:'401378',role:null, email:'maneesh@iinet.net.au',            contract:16,dept:'floor',  skills:2,can_open:false,can_close:false,unavail:{}},
+  {id:1459,name:'Vadym Kuzmynskyi',        badge:'401459',role:null, email:'kuzminskii1978@gmail.com',        contract:24,dept:'stock',  skills:3,can_open:false,can_close:false,unavail:{}},
+  {id:1467,name:'Pavliuk Ivan',            badge:'401467',role:null, email:'pavliuk.ivan.045@gmail.com',      contract:24,dept:'stock',  skills:2,can_open:false,can_close:false,unavail:{}},
+  {id:1490,name:'Sajeda Rozba',            badge:'401490',role:null, email:'sajedarozba1@gmail.com',          contract:16,dept:'floor',  skills:1,can_open:false,can_close:false,unavail:{}},
+  {id:1489,name:'Shewit Mekonen Abreha',   badge:'401489',role:null, email:'shashitmoke@gmail.com',           contract:16,dept:'floor',  skills:1,can_open:false,can_close:false,unavail:{}},
+  {id:1582,name:'Drachuk Yuliia',          badge:'401582',role:null, email:'yulya.drachukyara@gmail.com',     contract:16,dept:'floor',  skills:2,can_open:false,can_close:false,unavail:{}},
+  {id:1615,name:'Iman EL Ouardi',          badge:'401615',role:null, email:'imanelouardi98@gmail.com',        contract:16,dept:'floor',  skills:1,can_open:false,can_close:false,unavail:{}},
+  {id:1613,name:"Ameen Alhaza's",          badge:'401613',role:null, email:'amen.nh2@gmail.com',              contract:16,dept:'floor',  skills:1,can_open:false,can_close:false,unavail:{}},
+  {id:1625,name:'Marchenko Andrii',        badge:'401625',role:null, email:'andreymrchenko@gmail.com',        contract:24,dept:'stock',  skills:2,can_open:false,can_close:false,unavail:{}},
+  {id:1597,name:'Aidan Young',             badge:'401597',role:null, email:'youngaidan55@gmail.com',          contract:16,dept:'floor',  skills:1,can_open:false,can_close:false,unavail:{}},
+  {id:1643,name:'Anna D. Taienchuk',       badge:'401643',role:null, email:'Annataen@gmail.com',              contract:16,dept:'floor',  skills:2,can_open:false,can_close:false,unavail:{}},
+  {id:1655,name:'Sanjay Kumar',            badge:'401655',role:null, email:'Mandawra3265@gmail.com',          contract:16,dept:'floor',  skills:1,can_open:false,can_close:false,unavail:{0:'off',2:'off',4:'off'}},
+  {id:964, name:'Levytskyi Yenheni',       badge:'400964',role:null, email:null,                              contract:32,dept:'stock',  skills:3,can_open:true, can_close:false,unavail:{}},
+];
+
+/* ======================================================================
+   STATE
+====================================================================== */
+const SKEY = 'zara_autosched_v3';
+let ST = {
+  weekOffset: 0,
+  schedule: null,     // { staffId: [sh0,sh1,sh2,sh3,sh4,sh5,sh6] }
+  pepHours: 120,
+  dc1Mon: 4,
+  dc1Thu: 4,
+  extraHours: 0,
+  absents: [],
+  overrides: {},      // { staffId: { contract, dept, skills, can_open, can_close } }
+  availStatus: null,
+  availTime: null,
+  gridFilter: 'all',
+};
+try{ const s = JSON.parse(localStorage.getItem(SKEY)||'{}'); Object.assign(ST,s); }catch(e){}
+
+/* ======================================================================
+   WEEK HELPERS
+====================================================================== */
+const DAY_NAMES = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+const DAY_SHORT = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+
+function getMondayOf(d){
+  const dt = new Date(d);
+  const day = dt.getDay();
+  const diff = (day === 0 ? -6 : 1 - day);
+  dt.setDate(dt.getDate() + diff);
+  dt.setHours(0,0,0,0);
+  return dt;
+}
+function getWeekStart(){
+  const base = getMondayOf(new Date());
+  base.setDate(base.getDate() + ST.weekOffset * 7);
+  return base;
+}
+function getDaysOfWeek(){
+  const mon = getWeekStart();
+  return Array.from({length:7}, (_,i) => {
+    const d = new Date(mon); d.setDate(d.getDate()+i); return d;
+  });
+}
+function fmtDate(d){ return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`; }
+function fmtDateISO(d){ return d.toISOString().slice(0,10); }
+
+function updateWeekLabel(){
+  const days = getDaysOfWeek();
+  const s = fmtDate(days[0]);
+  const e = fmtDate(days[6]);
+  document.getElementById('weekLabel').textContent = `${s} — ${e}.${days[0].getFullYear()}`;
+}
+function shiftWeek(delta){
+  ST.weekOffset += delta;
+  saveState();
+  updateWeekLabel();
+  renderGrid();
+  renderExportPreview();
+}
+
+/* ======================================================================
+   STAFF HELPERS
+====================================================================== */
+function getStaffMerged(staff){
+  const ov = ST.overrides[staff.id] || {};
+  return {...staff, ...ov};
+}
+function canWorkDay(staff, dayIdx){
+  const s = getStaffMerged(staff);
+  const u = s.unavail || {};
+  if(u[dayIdx] === 'off') return false;
+  if(ST.absents.includes(s.id)) return false;
+  return true;
+}
+
+/* ======================================================================
+   AUTO-SCHEDULER ENGINE
+====================================================================== */
+function computeDayBudgets(){
+  const pep = ST.pepHours;
+  const extra = ST.extraHours / 5; // distribute extra over workdays
+  return [
+    pep * 0.21 + extra,  // Lundi  (DC1)
+    pep * 0.18 + extra,  // Mardi
+    pep * 0.17 + extra,  // Mercredi
+    pep * 0.21 + extra,  // Jeudi  (DC1)
+    pep * 0.16 + extra,  // Vendredi
+    pep * 0.05,           // Samedi
+    pep * 0.02,           // Dimanche
   ];
 }
-if(state.tests.length===0){
-  state.tests=[
-    {id:'TC-01',name:'Login avec credentials valides',module:'Module Auth',result:'pass'},
-    {id:'TC-02',name:'Redirection après logout',module:'Module Auth',result:'pass'},
-    {id:'TC-03',name:'Affichage planning semaine courante',module:'Module Planning',result:'fail'},
-    {id:'TC-04',name:'Verrouillage de slot équipe',module:'Module Planning',result:'pending'},
-    {id:'TC-05',name:'Génération rapport CSV',module:'Module Rapports',result:'pass'},
-    {id:'TC-06',name:'Endpoint GET /api/widgets/team 200',module:'Module API',result:'pending'},
-    {id:'TC-07',name:'Endpoint POST /api/chat streaming',module:'Module API',result:'pass'},
-  ];
+
+function consecutiveWorkingDays(sched, staffId, beforeDay){
+  let count = 0;
+  for(let d = beforeDay - 1; d >= 0; d--){
+    const sh = (sched[staffId] || [])[d] || 'R';
+    if(sh !== 'R' && sh !== 'ABS' && sh !== 'SICK') count++;
+    else break;
+  }
+  return count;
 }
 
-function save(){try{localStorage.setItem(SKEY,JSON.stringify(state));}catch(e){}}
+function pickShift(staff, dayIdx, budget, prevEndH){
+  const minStart = (prevEndH !== null && prevEndH !== undefined)
+    ? (prevEndH + 11) % 24
+    : 0;
 
-const PRIO_CLS={critical:'b-critical',high:'b-high',medium:'b-medium',low:'b-low'};
-const PRIO_LBL={critical:'Critique',high:'Élevé',medium:'Moyen',low:'Bas'};
-const NAMES={FA:'Fatima',LV:'Lars',PS:'Priya',DK:'Daan',MJ:'Mia'};
+  const s = getStaffMerged(staff);
+  let pool = [];
 
-function switchTab(id, btn){
+  if(budget >= 8){
+    if(s.can_open  && minStart <= 6)  pool.push('M06','M07');
+    if(s.can_open  && minStart <= 7)  pool.push('M07');
+    if(minStart <= 8)                  pool.push('M08');
+    if(minStart <= 9)                  pool.push('M09');
+    if(minStart <= 10)                 pool.push('MID');
+    if(minStart <= 13 && dayIdx < 6)   pool.push('A13');
+    if(s.can_close && minStart <= 14 && dayIdx < 6) pool.push('A14');
+  }
+  if(pool.length === 0 && budget >= 4){
+    if(minStart <= 8)  pool.push('P4M');
+    if(minStart <= 14) pool.push('P4A');
+  }
+
+  // Deduplicate, filter by minStart
+  pool = [...new Set(pool)].filter(c => {
+    const sh = SHIFTS[c];
+    return sh && (sh.startH === null || sh.startH >= minStart);
+  });
+  if(!pool.length) return null;
+
+  // Distribution heuristic
+  if(dayIdx === 6) return pool[0]; // Sunday: earliest possible
+  if(dayIdx < 2)   return pool[0]; // Mon-Tue: morning priority
+  // Mix morning/afternoon for Wed-Fri based on day index
+  const idx = Math.min(Math.floor(pool.length * (dayIdx / 7)), pool.length - 1);
+  return pool[idx];
+}
+
+function runGenerate(){
+  const btn = document.getElementById('btnGenerate');
+  btn.textContent = '⏳ Génération…';
+  btn.disabled = true;
+  setTimeout(() => {
+    ST.pepHours   = parseInt(document.getElementById('inPep').value)    || 120;
+    ST.dc1Mon     = parseInt(document.getElementById('inDc1Mon').value) || 0;
+    ST.dc1Thu     = parseInt(document.getElementById('inDc1Thu').value) || 0;
+    ST.extraHours = parseInt(document.getElementById('inExtra').value)  || 0;
+    generateSchedule();
+    btn.textContent = '⚡ Générer le Planning';
+    btn.disabled = false;
+  }, 50);
+}
+
+function generateSchedule(){
+  const sched = {};
+  STAFF_DB.forEach(s => { sched[s.id] = new Array(7).fill('R'); });
+  const worked = {};
+  STAFF_DB.forEach(s => { worked[s.id] = 0; });
+
+  const DC1_PLAN = [[0, ST.dc1Mon], [3, ST.dc1Thu]];
+  const dayBudgets = computeDayBudgets();
+
+  // ── Phase 1: DC1 priority assignments ──
+  DC1_PLAN.forEach(([day, count]) => {
+    if(!count) return;
+    const pool = STAFF_DB
+      .filter(s => canWorkDay(s, day) && getStaffMerged(s).can_open && worked[s.id] + 8 <= getStaffMerged(s).contract)
+      .sort((a,b) => getStaffMerged(b).skills - getStaffMerged(a).skills || b.id - a.id);
+    pool.slice(0, count).forEach(s => {
+      sched[s.id][day] = 'DC1';
+      worked[s.id] += 8;
+    });
+  });
+
+  // ── Phase 2: Fill daily PEP targets ──
+  for(let d = 0; d < 7; d++){
+    // Remaining budget after DC1
+    let budget = dayBudgets[d];
+    STAFF_DB.forEach(s => { budget -= SHIFTS[sched[s.id][d]]?.hours || 0; });
+
+    // Eligible pool: not yet assigned, available, under contract, max 5 consecutive
+    const pool = STAFF_DB
+      .filter(s => {
+        const sm = getStaffMerged(s);
+        return sched[s.id][d] === 'R'
+          && canWorkDay(s, d)
+          && worked[s.id] < sm.contract
+          && consecutiveWorkingDays(sched, s.id, d) < 5;
+      })
+      .sort((a,b) => {
+        const remA = getStaffMerged(a).contract - worked[a.id];
+        const remB = getStaffMerged(b).contract - worked[b.id];
+        return remB - remA || getStaffMerged(b).skills - getStaffMerged(a).skills;
+      });
+
+    for(const s of pool){
+      if(budget <= 0) break;
+      const sm = getStaffMerged(s);
+      const prevEndH = d > 0 ? SHIFTS[sched[s.id][d-1]]?.endH ?? null : null;
+      const shift = pickShift(sm, d, Math.min(budget, sm.contract - worked[s.id]), prevEndH);
+      if(!shift) continue;
+      sched[s.id][d] = shift;
+      const h = SHIFTS[shift].hours;
+      worked[s.id] += h;
+      budget -= h;
+    }
+  }
+
+  // ── Phase 3: Sunday equity — rotate who works Sundays ──
+  const sunWorkers = STAFF_DB.filter(s => sched[s.id][6] !== 'R').length;
+  const sunTarget  = Math.min(Math.ceil(dayBudgets[6] / 8), 6);
+  if(sunWorkers < sunTarget){
+    const eligible = STAFF_DB
+      .filter(s => sched[s.id][6] === 'R' && canWorkDay(s, 6) && worked[s.id] < getStaffMerged(s).contract && consecutiveWorkingDays(sched,s.id,6) < 5)
+      .sort((a,b) => (a.sunday_count||0) - (b.sunday_count||0)); // fewest Sundays first
+    for(const s of eligible.slice(0, sunTarget - sunWorkers)){
+      sched[s.id][6] = 'M09';
+      worked[s.id] += 8;
+      s.sunday_count = (s.sunday_count || 0) + 1;
+    }
+  }
+
+  ST.schedule = sched;
+  saveState();
+
+  // Switch to grid
+  renderGrid();
+  renderKPIs(worked);
+  renderAlerts(worked);
+  document.getElementById('planEmpty').style.display = 'none';
+  switchTab('grid', document.getElementById('tab-grid'));
+}
+
+function clearSchedule(){
+  if(!confirm('Effacer le planning de cette semaine ?')) return;
+  ST.schedule = null;
+  saveState();
+  renderGrid();
+  renderKPIs(null);
+  renderAlerts(null);
+  document.getElementById('planEmpty').style.display = '';
+}
+
+/* ======================================================================
+   RENDER: KPIs
+====================================================================== */
+function renderKPIs(worked){
+  if(!ST.schedule || !worked){
+    ['kpiTotal','kpiPep','kpiDc1','kpiStaff','kpiCoverage'].forEach(id => {
+      document.getElementById(id).textContent = '—';
+    });
+    return;
+  }
+  let totalH = 0, dc1Count = 0, staffSched = 0;
+  Object.entries(ST.schedule).forEach(([sid, shifts]) => {
+    shifts.forEach((sh, d) => {
+      const h = SHIFTS[sh]?.hours || 0;
+      totalH += h;
+      if(sh === 'DC1') dc1Count++;
+    });
+    if(shifts.some(sh => sh !== 'R' && sh !== 'ABS' && sh !== 'SICK')) staffSched++;
+  });
+  const coverage = Math.round(totalH / ST.pepHours * 100);
+  document.getElementById('kpiTotal').textContent   = totalH + 'h';
+  document.getElementById('kpiPep').textContent     = ST.pepHours + 'h';
+  document.getElementById('kpiDc1').textContent     = dc1Count;
+  document.getElementById('kpiStaff').textContent   = staffSched;
+  document.getElementById('kpiCoverage').textContent = coverage + '%';
+  document.getElementById('kpiTotal').className   = 'kpi-val ' + (totalH >= ST.pepHours ? 'c-green' : 'c-orange');
+  document.getElementById('kpiCoverage').className= 'kpi-val ' + (coverage >= 95 ? 'c-green' : coverage >= 80 ? 'c-orange' : 'c-red');
+}
+
+/* ======================================================================
+   RENDER: ALERTS
+====================================================================== */
+function renderAlerts(worked){
+  const panel = document.getElementById('alertsPanel');
+  panel.innerHTML = '';
+  if(!ST.schedule){ return; }
+
+  const push = (type, icon, msg) => {
+    panel.innerHTML += `<div class="alert alert-${type}"><span class="alert-icon">${icon}</span><span>${msg}</span></div>`;
+  };
+
+  if(!worked){ return; }
+
+  // Check 11h rest rule violations
+  let restViolations = 0;
+  STAFF_DB.forEach(s => {
+    const shifts = ST.schedule[s.id] || [];
+    for(let d = 1; d < 7; d++){
+      const prev = SHIFTS[shifts[d-1]];
+      const curr = SHIFTS[shifts[d]];
+      if(!prev || !curr || prev.endH === null || curr.startH === null) continue;
+      const rest = (curr.startH + 24 - prev.endH) % 24;
+      if(rest < 11) restViolations++;
+    }
+  });
+  if(restViolations > 0) push('err','⚠️', `${restViolations} violation(s) du repos obligatoire 11h détectée(s).`);
+
+  // Over-contract
+  let overContract = [];
+  STAFF_DB.forEach(s => {
+    const sm = getStaffMerged(s);
+    const h = worked[s.id] || 0;
+    if(h > sm.contract) overContract.push(`${s.name} (${h}h / contrat ${sm.contract}h)`);
+  });
+  if(overContract.length) push('warn','⏰', `Dépassement contrat: ${overContract.slice(0,3).join(', ')}${overContract.length>3?` et ${overContract.length-3} autres`:''}`);
+
+  // DC1 coverage check
+  const dc1Mon = Object.values(ST.schedule).filter(sh => sh[0] === 'DC1').length;
+  const dc1Thu = Object.values(ST.schedule).filter(sh => sh[3] === 'DC1').length;
+  if(dc1Mon < ST.dc1Mon) push('warn','📦', `DC1 Lundi: ${dc1Mon}/${ST.dc1Mon} personnes assignées. Vérifiez le personnel ouverture.`);
+  if(dc1Thu < ST.dc1Thu) push('warn','📦', `DC1 Jeudi: ${dc1Thu}/${ST.dc1Thu} personnes assignées. Vérifiez le personnel ouverture.`);
+
+  // PEP coverage
+  let totalH = 0;
+  Object.values(ST.schedule).forEach(sh => sh.forEach(s => { totalH += SHIFTS[s]?.hours || 0; }));
+  if(totalH < ST.pepHours * 0.9) push('err','❌', `PEP insuffisant: ${totalH}h planifiées / ${ST.pepHours}h requises (${Math.round(totalH/ST.pepHours*100)}%).`);
+  else if(totalH < ST.pepHours)  push('warn','⚡', `PEP légèrement en dessous: ${totalH}h / ${ST.pepHours}h (${Math.round(totalH/ST.pepHours*100)}%).`);
+  else push('ok','✅', `Planning valide: ${totalH}h planifiées, PEP couvert à ${Math.round(totalH/ST.pepHours*100)}%.`);
+
+  // Absents
+  if(ST.absents.length) push('info','🤒', `${ST.absents.length} membre(s) absent(s) cette semaine.`);
+}
+
+/* ======================================================================
+   RENDER: GRID
+====================================================================== */
+function getScheduleCell(staffId, dayIdx){
+  if(!ST.schedule) return 'R';
+  return (ST.schedule[staffId] || [])[dayIdx] || 'R';
+}
+
+function renderGrid(){
+  updateWeekLabel();
+  const days = getDaysOfWeek();
+  const DC1_DAYS = [0, 3];
+
+  // ── HEAD ──
+  let head = '<tr><th class="th-name">Nom / Badge</th>';
+  days.forEach((d, i) => {
+    const isDC1 = DC1_DAYS.includes(i);
+    head += `<th class="th-day${isDC1?' dc1-day':''}">
+      ${DAY_SHORT[i]}<span class="th-day-date">${fmtDate(d)}${isDC1?'<br><span style="color:var(--accent);font-size:8px">DC1</span>':''}</span>
+    </th>`;
+  });
+  head += '<th class="th-hrs">Heures</th></tr>';
+  document.getElementById('schedHead').innerHTML = head;
+
+  // ── BODY ──
+  let staffList = [...STAFF_DB];
+  if(ST.gridFilter === 'sched' && ST.schedule){
+    staffList = staffList.filter(s => (ST.schedule[s.id]||[]).some(sh => sh !== 'R'));
+  } else if(ST.gridFilter === 'dc1' && ST.schedule){
+    staffList = staffList.filter(s => (ST.schedule[s.id]||[]).some(sh => sh === 'DC1'));
+  }
+
+  let body = '';
+  staffList.forEach(s => {
+    const sm = getStaffMerged(s);
+    let rowH = 0;
+    let cells = '';
+    for(let d = 0; d < 7; d++){
+      const sh = getScheduleCell(s.id, d);
+      rowH += SHIFTS[sh]?.hours || 0;
+      const opts = SHIFT_OPTS.map(o =>
+        `<option value="${o}"${o===sh?' selected':''}>${SHIFTS[o].label}</option>`
+      ).join('');
+      cells += `<td><select class="sh sv-${sh}" data-id="${s.id}" data-d="${d}" onchange="onCellChange(this)">${opts}</select></td>`;
+    }
+    const hClass = rowH > sm.contract ? 'c-orange' : rowH >= sm.contract * 0.9 ? 'c-green' : 'c-red';
+    const rolePill = sm.role ? `<span class="role-pill role-${sm.role.toLowerCase()}">${sm.role}</span>` : '';
+    body += `<tr>
+      <td class="td-name">
+        <div class="sname">${rolePill}${esc(sm.name)}</div>
+        <div class="smeta">${sm.badge} · ${sm.contract}h</div>
+      </td>
+      ${cells}
+      <td class="td-hrs ${hClass}">${rowH}h</td>
+    </tr>`;
+  });
+  if(!staffList.length) body = `<tr><td colspan="9" class="empty" style="padding:24px">Aucun membre à afficher.</td></tr>`;
+  document.getElementById('schedBody').innerHTML = body;
+
+  // ── FOOT (column totals) ──
+  let foot = '<tr class="total-row"><td>Total / jour</td>';
+  const budgets = computeDayBudgets();
+  for(let d = 0; d < 7; d++){
+    let dayH = 0;
+    STAFF_DB.forEach(s => { dayH += SHIFTS[getScheduleCell(s.id,d)]?.hours || 0; });
+    const cls = dayH >= budgets[d] ? 'ok' : dayH >= budgets[d] * 0.8 ? 'warn' : 'low';
+    foot += `<td class="${cls}">${dayH}h<span style="font-weight:400;color:var(--dim)"> /${Math.round(budgets[d])}h</span></td>`;
+  }
+  foot += '<td></td></tr>';
+  document.getElementById('schedFoot').innerHTML = foot;
+}
+
+function onCellChange(sel){
+  const id  = parseInt(sel.dataset.id);
+  const d   = parseInt(sel.dataset.d);
+  const val = sel.value;
+  if(!ST.schedule) ST.schedule = {};
+  if(!ST.schedule[id]) ST.schedule[id] = new Array(7).fill('R');
+  ST.schedule[id][d] = val;
+  sel.className = `sh sv-${val}`;
+  saveState();
+  // Update row total without full re-render
+  const row = sel.closest('tr');
+  const tdH = row.querySelector('.td-hrs');
+  if(tdH){
+    let total = 0;
+    row.querySelectorAll('.sh').forEach(s => { total += SHIFTS[s.value]?.hours || 0; });
+    const sm = getStaffMerged(STAFF_DB.find(s=>s.id===id));
+    tdH.textContent = total + 'h';
+    tdH.className = 'td-hrs ' + (total > sm.contract ? 'c-orange' : total >= sm.contract * 0.9 ? 'c-green' : 'c-red');
+  }
+  // Update column total (partial)
+  updateColTotal(d);
+}
+
+function updateColTotal(dayIdx){
+  let dayH = 0;
+  STAFF_DB.forEach(s => { dayH += SHIFTS[getScheduleCell(s.id,dayIdx)]?.hours || 0; });
+  const budgets = computeDayBudgets();
+  const cells = document.querySelectorAll('#schedFoot tr.total-row td');
+  const cell = cells[dayIdx + 1]; // +1 for name column
+  if(cell){
+    const cls = dayH >= budgets[dayIdx] ? 'ok' : dayH >= budgets[dayIdx]*0.8 ? 'warn' : 'low';
+    cell.className = cls;
+    cell.innerHTML = `${dayH}h<span style="font-weight:400;color:var(--dim)"> /${Math.round(budgets[dayIdx])}h</span>`;
+  }
+}
+
+function saveGrid(){
+  saveState();
+  showToast('💾 Planning sauvegardé');
+}
+
+function setFilter(f, btn){
+  ST.gridFilter = f;
+  document.querySelectorAll('.fpill').forEach(p => p.classList.remove('on'));
+  btn.classList.add('on');
+  renderGrid();
+}
+
+/* ======================================================================
+   RENDER: STAFF DB
+====================================================================== */
+function renderStaff(){
+  const deptBadge = d => {
+    const cls = {all:'d-all',stock:'d-stock',floor:'d-floor',cashier:'d-cashier'}[d]||'';
+    return `<span class="dept-badge ${cls}">${d}</span>`;
+  };
+  const stars = n => '<span class="skills-stars">'+('★'.repeat(n))+'<span style="color:var(--dim)">'+('☆'.repeat(5-n))+'</span></span>';
+  const tog = (id, field, val) => `<button class="tog ${val?'on':'off'}" onclick="toggleStaff(${id},'${field}')">${val?'✓ Oui':'✗ Non'}</button>`;
+
+  let html = '';
+  STAFF_DB.forEach(s => {
+    const sm = getStaffMerged(s);
+    const unavailStr = Object.entries(sm.unavail||{}).map(([d,v]) => `${DAY_SHORT[d]}:${v}`).join(', ') || '—';
+    html += `<tr>
+      <td style="font-variant-numeric:tabular-nums;font-size:11px;color:var(--dim)">${sm.badge}</td>
+      <td>
+        ${sm.role ? `<span class="role-pill role-${sm.role.toLowerCase()}">${sm.role}</span> ` : ''}
+        <strong style="font-size:12px">${esc(sm.name)}</strong>
+      </td>
+      <td>${deptBadge(sm.dept)}</td>
+      <td>
+        <input class="inline-num" type="number" min="8" max="40" value="${sm.contract}"
+          onchange="setOverride(${s.id},'contract',parseInt(this.value))" />h
+      </td>
+      <td>
+        <select class="inline-sel" onchange="setOverride(${s.id},'dept',this.value)">
+          ${['all','stock','floor','cashier'].map(d=>`<option${d===sm.dept?' selected':''}>${d}</option>`).join('')}
+        </select>
+      </td>
+      <td>${stars(sm.skills)}
+        <select class="inline-sel" style="margin-left:5px" onchange="setOverride(${s.id},'skills',parseInt(this.value))">
+          ${[1,2,3,4,5].map(n=>`<option${n===sm.skills?' selected':''}>${n}</option>`).join('')}
+        </select>
+      </td>
+      <td>${tog(s.id,'can_open',sm.can_open)}</td>
+      <td>${tog(s.id,'can_close',sm.can_close)}</td>
+      <td style="font-size:11px;color:var(--dim)">${unavailStr}</td>
+    </tr>`;
+  });
+  document.getElementById('staffBody').innerHTML = html;
+}
+
+function setOverride(id, field, val){
+  if(!ST.overrides[id]) ST.overrides[id] = {};
+  ST.overrides[id][field] = val;
+  saveState();
+}
+function toggleStaff(id, field){
+  const sm = getStaffMerged(STAFF_DB.find(s=>s.id===id));
+  const cur = sm[field];
+  setOverride(id, field, !cur);
+  renderStaff();
+}
+function saveStaffOverrides(){ saveState(); showToast('💾 Équipe sauvegardée'); }
+
+/* ======================================================================
+   RENDER: EXPORT PREVIEW
+====================================================================== */
+function renderExportPreview(){
+  const days  = getDaysOfWeek();
+  const store = document.getElementById('exStore').value || 'UTRECHT1';
+  const fmt   = document.getElementById('exFormat').value;
+
+  if(fmt === 'weekly'){
+    // One row per employee
+    document.getElementById('expHead').innerHTML = `<tr>
+      <th>Magasin</th><th>Badge</th><th>Nom</th>
+      ${DAY_NAMES.map(d=>`<th>${d}</th>`).join('')}
+      <th>Total H</th>
+    </tr>`;
+    let body = '';
+    STAFF_DB.forEach(s => {
+      const sm = getStaffMerged(s);
+      let total = 0;
+      const dayCells = Array.from({length:7},(_,d)=>{
+        const sh = getScheduleCell(s.id,d);
+        const h  = SHIFTS[sh]?.hours || 0;
+        total += h;
+        const lbl = sh === 'R' ? '-' : (SHIFTS[sh]?.start ? `${SHIFTS[sh].start}-${SHIFTS[sh].end}` : sh);
+        return `<td class="${sh==='R'?'off':''}">${lbl}</td>`;
+      }).join('');
+      body += `<tr>
+        <td>${esc(store)}</td>
+        <td>${sm.badge}</td>
+        <td>${esc(sm.name)}</td>
+        ${dayCells}
+        <td class="total-col">${total}h</td>
+      </tr>`;
+    });
+    document.getElementById('expBody').innerHTML = body;
+  } else {
+    // One row per shift per day
+    document.getElementById('expHead').innerHTML = `<tr>
+      <th>Magasin</th><th>Badge</th><th>Nom</th>
+      <th>Jour</th><th>Date</th><th>Début</th><th>Fin</th><th>Heures</th>
+    </tr>`;
+    let body = '';
+    for(let d = 0; d < 7; d++){
+      STAFF_DB.forEach(s => {
+        const sh = getScheduleCell(s.id,d);
+        if(sh === 'R') return;
+        const sm = getStaffMerged(s);
+        const info = SHIFTS[sh];
+        body += `<tr>
+          <td>${esc(store)}</td>
+          <td>${sm.badge}</td>
+          <td>${esc(sm.name)}</td>
+          <td>${DAY_NAMES[d]}</td>
+          <td>${fmtDate(days[d])}</td>
+          <td>${info.start||'-'}</td>
+          <td>${info.end||'-'}</td>
+          <td>${info.hours}h</td>
+        </tr>`;
+      });
+    }
+    if(!body) body = `<tr><td colspan="8" class="empty" style="padding:20px">Aucun planning généré.</td></tr>`;
+    document.getElementById('expBody').innerHTML = body;
+  }
+}
+
+/* ======================================================================
+   EXCEL EXPORT (SheetJS)
+====================================================================== */
+function exportExcel(){
+  if(typeof XLSX === 'undefined'){
+    showToast('⚠ SheetJS non chargé. Vérifiez la connexion internet.');
+    return;
+  }
+  const days  = getDaysOfWeek();
+  const store = document.getElementById('exStore').value || 'UTRECHT1';
+  const fmt   = document.getElementById('exFormat').value;
+  const wb    = XLSX.utils.book_new();
+
+  if(fmt === 'weekly'){
+    const headers = ['Magasin','Badge','Nom',...DAY_NAMES.map((n,i)=>`${n} ${fmtDate(days[i])}`),'Total H'];
+    const rows = [headers];
+    STAFF_DB.forEach(s => {
+      const sm = getStaffMerged(s);
+      let total = 0;
+      const dayCols = Array.from({length:7},(_,d)=>{
+        const sh = getScheduleCell(s.id,d);
+        total += SHIFTS[sh]?.hours || 0;
+        return sh === 'R' ? '' : (SHIFTS[sh]?.start ? `${SHIFTS[sh].start}-${SHIFTS[sh].end}` : sh);
+      });
+      rows.push([store, sm.badge, sm.name, ...dayCols, total]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    // Column widths
+    ws['!cols'] = [{wch:12},{wch:10},{wch:26},...Array(7).fill({wch:14}),{wch:9}];
+    XLSX.utils.book_append_sheet(wb, ws, 'Planning');
+  } else {
+    const headers = ['Magasin','Badge','Nom','Jour','Date','Début','Fin','Heures'];
+    const rows = [headers];
+    for(let d = 0; d < 7; d++){
+      STAFF_DB.forEach(s => {
+        const sh = getScheduleCell(s.id,d);
+        if(sh === 'R') return;
+        const sm   = getStaffMerged(s);
+        const info = SHIFTS[sh];
+        rows.push([store, sm.badge, sm.name, DAY_NAMES[d], fmtDate(days[d]), info.start||'', info.end||'', info.hours]);
+      });
+    }
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [{wch:12},{wch:10},{wch:26},{wch:12},{wch:10},{wch:8},{wch:8},{wch:8}];
+    XLSX.utils.book_append_sheet(wb, ws, 'Planning');
+  }
+
+  // Summary sheet
+  const sumHeaders = ['Badge','Nom','Contrat h','Planifié h','Écart'];
+  const sumRows = [sumHeaders];
+  STAFF_DB.forEach(s => {
+    const sm = getStaffMerged(s);
+    let planned = 0;
+    for(let d=0;d<7;d++) planned += SHIFTS[getScheduleCell(s.id,d)]?.hours||0;
+    sumRows.push([sm.badge, sm.name, sm.contract, planned, planned - sm.contract]);
+  });
+  const ws2 = XLSX.utils.aoa_to_sheet(sumRows);
+  ws2['!cols'] = [{wch:10},{wch:26},{wch:12},{wch:12},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Résumé');
+
+  // Filename
+  const days0 = getDaysOfWeek();
+  const fname = `UTRECHT1_planning_${fmtDate(days0[0]).replace('/','.')}-${fmtDate(days0[6]).replace('/','.')}.xlsx`;
+  XLSX.writeFile(wb, fname);
+  showToast('✅ Export Excel téléchargé');
+}
+
+/* ======================================================================
+   ABSENCE MANAGEMENT
+====================================================================== */
+function renderAbsChips(){
+  const container = document.getElementById('absChips');
+  let html = '';
+  ST.absents.forEach(id => {
+    const s = STAFF_DB.find(x=>x.id===id);
+    if(!s) return;
+    html += `<div class="abs-chip">🤒 ${esc(s.name.split(' ')[0])}<button onclick="removeAbsent(${id})">✕</button></div>`;
+  });
+  html += '<button class="abs-add" onclick="openAbsModal()">+ Ajouter absence</button>';
+  container.innerHTML = html;
+}
+function removeAbsent(id){
+  ST.absents = ST.absents.filter(x=>x!==id);
+  saveState(); renderAbsChips();
+}
+function openAbsModal(){
+  const list = document.getElementById('absModalList');
+  list.innerHTML = STAFF_DB
+    .filter(s => !ST.absents.includes(s.id))
+    .map(s => `<div class="modal-staff-item">
+      <div class="modal-staff-name">${esc(s.name)}</div>
+      <div class="modal-staff-info">${s.badge}</div>
+      <button class="btn btn-sm btn-danger" onclick="addAbsent(${s.id})">Absent</button>
+      <button class="btn btn-sm" style="border-color:rgba(255,159,67,.4);color:var(--orange)" onclick="addSick(${s.id})">Maladie</button>
+    </div>`).join('');
+  document.getElementById('absModal').classList.add('open');
+}
+function closeAbsModal(){ document.getElementById('absModal').classList.remove('open'); }
+function addAbsent(id){
+  if(!ST.absents.includes(id)) ST.absents.push(id);
+  if(ST.schedule && ST.schedule[id]) ST.schedule[id] = ST.schedule[id].map(sh => sh !== 'R' ? 'ABS' : 'R');
+  saveState(); renderAbsChips();
+  document.getElementById('absModal').classList.remove('open');
+}
+function addSick(id){
+  if(!ST.absents.includes(id)) ST.absents.push(id);
+  if(ST.schedule && ST.schedule[id]) ST.schedule[id] = ST.schedule[id].map(sh => sh !== 'R' ? 'SICK' : 'R');
+  saveState(); renderAbsChips();
+  document.getElementById('absModal').classList.remove('open');
+}
+// Close modal on backdrop click
+document.getElementById('absModal').addEventListener('click', e => { if(e.target === e.currentTarget) closeAbsModal(); });
+
+/* ======================================================================
+   AVAILABILITY FETCH (Google Sheets via /api/widgets/team)
+====================================================================== */
+async function fetchAvailability(){
+  const pill = document.getElementById('availPill');
+  pill.textContent = '⟳ Synchronisation…';
+  pill.className = 'avail-pill fetching';
+  try{
+    const res = await fetch('/api/widgets/team?week=' + fmtDateISO(getWeekStart()), {signal: AbortSignal.timeout(8000)});
+    if(!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    // Apply availability updates from Google Sheets
+    if(data.employees){
+      data.employees.forEach(emp => {
+        const staff = STAFF_DB.find(s => s.id === emp.id);
+        if(!staff) return;
+        // Map unavailability day names to indices
+        const dayMap = {Monday:0,Tuesday:1,Wednesday:2,Thursday:3,Friday:4,Saturday:5,Sunday:6};
+        const newUnavail = {};
+        Object.entries(emp.unavailability || {}).forEach(([dayName, val]) => {
+          const idx = dayMap[dayName];
+          if(idx !== undefined) newUnavail[idx] = val.toLowerCase() === 'off' ? 'off' : 'partial';
+        });
+        staff.unavail = newUnavail;
+      });
+    }
+    ST.availStatus = 'ok';
+    ST.availTime = new Date().toLocaleTimeString('fr',{hour:'2-digit',minute:'2-digit'});
+    pill.textContent = `✓ Sync ${ST.availTime}`;
+    pill.className = 'avail-pill ok';
+    showToast('✅ Disponibilités synchronisées depuis Google Sheets');
+  } catch(e) {
+    ST.availStatus = 'err';
+    pill.textContent = '⚠ Données locales';
+    pill.className = 'avail-pill err';
+    showToast('⚠ API indisponible — données locales utilisées');
+  }
+}
+
+/* ======================================================================
+   TOAST
+====================================================================== */
+let toastT;
+function showToast(msg){
+  let t = document.getElementById('toastEl');
+  if(!t){
+    t = document.createElement('div');
+    t.id = 'toastEl';
+    t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);'+
+      'background:#1e293b;border:1px solid #334155;color:#e7ebf3;padding:9px 18px;'+
+      'border-radius:999px;font-size:12.5px;font-weight:600;z-index:999;box-shadow:0 4px 20px rgba(0,0,0,.5);'+
+      'transition:opacity .3s;white-space:nowrap;font-family:inherit';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.style.opacity = '0'; }, 2500);
+}
+
+/* ======================================================================
+   NAV
+====================================================================== */
+function goBack(){
+  try{ window.parent.zaraGo('inditex','inditex'); }
+  catch(e){ history.back(); }
+}
+
+/* ======================================================================
+   TAB SWITCHING
+====================================================================== */
+function switchTab(name, btn){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-  document.getElementById('view'+id.charAt(0).toUpperCase()+id.slice(1)).classList.add('active');
-  btn.classList.add('active');
-  renderAll();
+  document.getElementById('view-'+name).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(name==='grid')   renderGrid();
+  if(name==='staff')  renderStaff();
+  if(name==='export'){ renderExportPreview(); }
 }
 
-function renderTasks(){
-  const el=document.getElementById('taskList');
-  if(!state.tasks.length){el.innerHTML='<div class="empty">Aucune tâche. Ajoutez-en ci-dessus.</div>';return;}
-  el.innerHTML=state.tasks.map(t=>`
-    <div class="task-item">
-      <div class="task-check ${t.done?'done':''}" onclick="toggleTask(${t.id})"></div>
-      <div class="task-body">
-        <div class="task-title ${t.done?'done':''}">${esc(t.title)}</div>
-        <div class="task-meta">
-          <span class="badge ${PRIO_CLS[t.prio]}">${PRIO_LBL[t.prio]}</span>
-          <span class="assign">👤 ${NAMES[t.assign]||t.assign}</span>
-        </div>
-      </div>
-      <button class="btn btn-sm btn-danger" onclick="deleteTask(${t.id})">✕</button>
-    </div>`).join('');
+/* ======================================================================
+   STATE PERSISTENCE
+====================================================================== */
+function saveState(){
+  try{ localStorage.setItem(SKEY, JSON.stringify(ST)); }catch(e){}
 }
 
-function renderTests(){
-  const el=document.getElementById('testList');
-  if(!state.tests.length){el.innerHTML='<div class="empty">Aucun cas de test.</div>';return;}
-  el.innerHTML=state.tests.map((t,i)=>`
-    <div class="test-row">
-      <span class="test-id">${t.id}</span>
-      <div style="flex:1;min-width:0">
-        <div class="test-name">${esc(t.name)}</div>
-        <div style="font-size:11px;color:var(--dim);margin-top:2px">${esc(t.module)}</div>
-      </div>
-      <div class="test-result">
-        <select onchange="setTestResult(${i},this.value)">
-          <option value="pending"  ${t.result==='pending' ?'selected':''}>⏳ En attente</option>
-          <option value="pass"     ${t.result==='pass'    ?'selected':''}>✅ Passé</option>
-          <option value="fail"     ${t.result==='fail'    ?'selected':''}>❌ Échoué</option>
-        </select>
-      </div>
-      <span class="badge ${t.result==='pass'?'b-pass':t.result==='fail'?'b-fail':'b-pend'}" style="margin-left:7px">
-        ${t.result==='pass'?'PASS':t.result==='fail'?'FAIL':'PEND'}
-      </span>
-    </div>`).join('');
-}
+/* ======================================================================
+   UTILITY
+====================================================================== */
+function esc(s){ return s ? String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') : ''; }
 
-function renderSprint(){
-  const done=state.tasks.filter(t=>t.done).length;
-  const total=state.tasks.length;
-  const pct=total?Math.round(done/total*100):0;
-  const now=new Date();
-  const sprintNum=Math.ceil((now - new Date(now.getFullYear(),0,1))/(7*86400000));
-  document.getElementById('sprintLabel').textContent=`Sprint ${sprintNum} · ${done}/${total} tâches`;
-  document.getElementById('sprintPct').textContent=pct+'%';
-  document.getElementById('sprintFill').style.width=pct+'%';
+/* ======================================================================
+   KEYBOARD SHORTCUT
+====================================================================== */
+document.addEventListener('keydown', e => {
+  if((e.metaKey||e.ctrlKey) && e.key==='Enter'){ e.preventDefault(); runGenerate(); }
+});
 
-  const cols={todo:[],inprogress:[],done:[]};
-  state.tasks.forEach(t=>{
-    if(t.done) cols.done.push(t);
-    else if(t.prio==='critical'||t.prio==='high') cols.inprogress.push(t);
-    else cols.todo.push(t);
-  });
-  const colDef=[
-    {key:'todo',     label:'📌 À faire',      color:'var(--border)'},
-    {key:'inprogress',label:'⚡ En cours',   color:'rgba(91,140,255,.25)'},
-    {key:'done',     label:'✅ Terminé',      color:'rgba(53,208,143,.2)'},
-  ];
-  document.getElementById('boardCols').innerHTML=colDef.map(c=>`
-    <div style="background:var(--p2);border:1px solid ${c.color};border-radius:11px;padding:12px">
-      <div style="font-size:12px;font-weight:600;margin-bottom:10px;color:var(--dim)">${c.label} (${cols[c.key].length})</div>
-      ${cols[c.key].length?cols[c.key].map(t=>`
-        <div style="background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:7px;font-size:12.5px">
-          <div style="font-weight:500;line-height:1.4">${esc(t.title)}</div>
-          <div style="margin-top:5px;display:flex;gap:5px;align-items:center">
-            <span class="badge ${PRIO_CLS[t.prio]}">${PRIO_LBL[t.prio]}</span>
-            <span style="font-size:11px;color:var(--dim)">${NAMES[t.assign]||''}</span>
-          </div>
-        </div>`).join(''):'<div style="font-size:12px;color:var(--dim);text-align:center;padding:14px 0">Vide</div>'}
-    </div>`).join('');
-}
+/* ======================================================================
+   INIT
+====================================================================== */
+(function init(){
+  // Restore inputs from saved state
+  document.getElementById('inPep').value     = ST.pepHours;
+  document.getElementById('inDc1Mon').value  = ST.dc1Mon;
+  document.getElementById('inDc1Thu').value  = ST.dc1Thu;
+  document.getElementById('inExtra').value   = ST.extraHours;
 
-function updateKPIs(){
-  const total=state.tasks.length;
-  const done=state.tasks.filter(t=>t.done).length;
-  const pending=total-done;
-  const pass=state.tests.filter(t=>t.result==='pass').length;
-  const tested=state.tests.filter(t=>t.result!=='pending').length;
-  document.getElementById('kpiTotal').textContent=total;
-  document.getElementById('kpiDone').textContent=done;
-  document.getElementById('kpiPending').textContent=pending;
-  document.getElementById('kpiPassRate').textContent=tested?Math.round(pass/tested*100)+'%':'—';
-}
+  // Restore avail pill status
+  if(ST.availStatus === 'ok'){
+    const pill = document.getElementById('availPill');
+    pill.textContent = `✓ Sync ${ST.availTime||''}`;
+    pill.className = 'avail-pill ok';
+  }
 
-function renderAll(){updateKPIs();renderTasks();renderTests();renderSprint();}
+  updateWeekLabel();
+  renderAbsChips();
+  renderGrid();
 
-function addTask(){
-  const title=document.getElementById('addTitle').value.trim();
-  if(!title)return;
-  const id=Date.now();
-  state.tasks.push({
-    id,title,
-    prio:document.getElementById('addPrio').value,
-    assign:document.getElementById('addAssign').value,
-    done:false
-  });
-  document.getElementById('addTitle').value='';
-  save(); renderAll();
-}
-function toggleTask(id){
-  const t=state.tasks.find(x=>x.id===id);
-  if(t){t.done=!t.done; save(); renderAll();}
-}
-function deleteTask(id){
-  state.tasks=state.tasks.filter(x=>x.id!==id);
-  save(); renderAll();
-}
-function addTest(){
-  const name=document.getElementById('addTestName').value.trim();
-  if(!name)return;
-  const n=state.tests.length+1;
-  state.tests.push({
-    id:'TC-'+String(n).padStart(2,'0'),
-    name,
-    module:document.getElementById('addTestMod').value,
-    result:'pending'
-  });
-  document.getElementById('addTestName').value='';
-  save(); renderAll();
-}
-function setTestResult(idx,val){
-  state.tests[idx].result=val;
-  save(); renderAll();
-}
-function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-
-renderAll();
-document.getElementById('addTitle').addEventListener('keydown',e=>{if(e.key==='Enter')addTask();});
-document.getElementById('addTestName').addEventListener('keydown',e=>{if(e.key==='Enter')addTest();});
+  // If we have a schedule, show KPIs
+  if(ST.schedule){
+    document.getElementById('planEmpty').style.display = 'none';
+    const worked = {};
+    STAFF_DB.forEach(s => {
+      worked[s.id] = (ST.schedule[s.id]||[]).reduce((h,sh)=>h+(SHIFTS[sh]?.hours||0),0);
+    });
+    renderKPIs(worked);
+    renderAlerts(worked);
+  }
+})();
 </script>
 </body>
 </html>
