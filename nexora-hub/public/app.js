@@ -1,4 +1,4 @@
-// NEXORA Hub — SPA client
+// NEXORA Hub v2 — SPA client
 "use strict";
 
 // ══ STATE ══════════════════════════════════════════════════════════════
@@ -67,6 +67,11 @@ function applyTheme(t) {
   const btn = el("themeBtn");
   if (btn) btn.textContent = t === "light" ? "☀️" : "🌙";
   localStorage.setItem("nxr_theme", t);
+  // Propagate theme to embedded ZARA HUB iframe so both always match
+  try {
+    const doc = el("toolFrameInditex")?.contentDocument;
+    if (doc?.body) doc.body.classList.toggle("light", t === "light");
+  } catch (_) {}
 }
 
 function initTheme() {
@@ -86,15 +91,93 @@ el("themeDark")?.addEventListener("click", () => applyTheme("dark"));
 
 initTheme();
 
+// ══ SIDEBAR & MORE DRAWER ═══════════════════════════════════════════════
+
+function openSidebar() {
+  el("sidebar")?.classList.add("open");
+  el("sidebarOverlay")?.classList.add("show");
+  document.body.style.overflow = "hidden";
+}
+
+function closeSidebar() {
+  el("sidebar")?.classList.remove("open");
+  el("sidebarOverlay")?.classList.remove("show");
+  document.body.style.overflow = "";
+}
+
+function openMoreDrawer() {
+  el("moreDrawer")?.classList.add("open");
+  el("moreBackdrop")?.classList.add("show");
+  document.body.style.overflow = "hidden";
+}
+
+function closeMoreDrawer() {
+  el("moreDrawer")?.classList.remove("open");
+  el("moreBackdrop")?.classList.remove("show");
+  document.body.style.overflow = "";
+}
+
+el("menuBtn")?.addEventListener("click", () => {
+  if (el("sidebar")?.classList.contains("open")) {
+    closeSidebar();
+  } else {
+    openSidebar();
+  }
+});
+
+el("sidebarOverlay")?.addEventListener("click", closeSidebar);
+el("moreBackdrop")?.addEventListener("click", closeMoreDrawer);
+
+el("tabMore")?.addEventListener("click", () => {
+  if (el("moreDrawer")?.classList.contains("open")) {
+    closeMoreDrawer();
+  } else {
+    openMoreDrawer();
+  }
+});
+
 // ══ TAB NAVIGATION ══════════════════════════════════════════════════════
 
-const allTabs = document.querySelectorAll(".tab[data-page]");
+// Pages that live inside the "More" drawer (not primary tab bar items)
+const MORE_PAGES = new Set([
+  "page-inbox",
+  "page-biz",
+  "page-intel",
+  "page-fin",
+  "page-auto",
+  "page-mem",
+]);
+
 const allPages = document.querySelectorAll(".page");
 
+// Gather ALL nav clickable items: tab bar + sidebar items + more drawer items
+const allNavItems = document.querySelectorAll(
+  ".tab[data-page], .snav-item[data-page], .more-item[data-page]",
+);
+
+// Keep allTabs as alias for backward compat
+const allTabs = document.querySelectorAll(".tab[data-page]");
+
 function showPage(pageId) {
+  // Show/hide pages
   allPages.forEach((p) => p.classList.toggle("active", p.id === pageId));
-  allTabs.forEach((t) => t.classList.toggle("active", t.dataset.page === pageId));
+
+  // Update all nav items
+  allNavItems.forEach((t) => t.classList.toggle("active", t.dataset.page === pageId));
+
+  // Handle "More" tab active state
+  const moreTab = el("tabMore");
+  if (moreTab) {
+    moreTab.classList.toggle("active", MORE_PAGES.has(pageId));
+    moreTab.classList.toggle("has-active", MORE_PAGES.has(pageId));
+  }
+
   localStorage.setItem("nxr_tab", pageId);
+
+  // Close drawers/overlay
+  closeMoreDrawer();
+  closeSidebar();
+
   onPageEnter(pageId);
 }
 
@@ -124,10 +207,14 @@ function onPageEnter(pageId) {
     case "page-auto":
       renderAuto();
       break;
+    case "page-mem":
+      renderSettings();
+      break;
   }
 }
 
-allTabs.forEach((t) => t.addEventListener("click", () => showPage(t.dataset.page)));
+// Wire all nav items
+allNavItems.forEach((t) => t.addEventListener("click", () => showPage(t.dataset.page)));
 
 // Refresh buttons
 el("refreshCmd")?.addEventListener("click", renderCmd);
@@ -143,12 +230,15 @@ el("refreshAudit")?.addEventListener("click", renderAuditLog);
 
 function updateRouterPill(tier, label) {
   const cls = tier === "pro" ? "dot-pro" : tier === "free" ? "dot-free" : "dot-off";
-  ["routerDot", "chatDot"].forEach((id) => {
+  ["routerDot", "chatDot", "sidebarDot"].forEach((id) => {
     const d = el(id);
     if (d) d.className = "dot " + cls;
   });
   if (el("routerLabel"))
     el("routerLabel").textContent = tier === "pro" ? "Pro" : tier === "free" ? "Free" : "—";
+  if (el("sidebarRouterLabel"))
+    el("sidebarRouterLabel").textContent =
+      tier === "pro" ? "Pro" : tier === "free" ? label || "Free" : "AI Router";
   if (el("chatModel")) el("chatModel").textContent = label || "—";
 }
 
@@ -294,9 +384,7 @@ el("chatForm")?.addEventListener("submit", async (e) => {
           const delta = JSON.parse(pay)?.choices?.[0]?.delta?.content;
           if (delta) {
             full += delta;
-            if (bubble) {
-              bubble.textContent = full;
-            }
+            if (bubble) bubble.textContent = full;
             const cm = el("chatMessages");
             if (cm) cm.scrollTop = cm.scrollHeight;
           }
@@ -338,7 +426,7 @@ async function renderCmd() {
     try {
       const data = await apiFetch("/api/widgets/ns");
       if (data.demo) {
-        commuteBox.innerHTML = `<div class="alert a-w"><span class="ai">🚉</span><span>${esc(data.note || "NS API non connectée. Ajoutez votre clé dans Mémoire → Tokens.")} <a href="#" onclick="document.querySelector(\'[data-page=page-mem]\').click();return false" style="color:var(--ios)">Configurer →</a></span></div>`;
+        commuteBox.innerHTML = `<div class="alert a-w"><span class="ai">🚉</span><span>${esc(data.note || "NS API non connectée. Ajoutez votre clé dans Mémoire → Tokens.")} <a href="#" onclick="document.querySelector('[data-page=page-mem]').click();return false" style="color:var(--ios)">Configurer →</a></span></div>`;
       } else {
         const tmpDiv = document.createElement("div");
         renderNSTrainList(tmpDiv, (data.departures || []).slice(0, 3));
@@ -361,13 +449,13 @@ async function renderCmd() {
 
   // Quick nav
   const modules = [
-    { page: "page-chat", ic: "💬", title: "AI Chat", desc: "Envoyer un message" },
-    { page: "page-inbox", ic: "📬", title: "Inbox", desc: "Communications & approbations" },
-    { page: "page-biz", ic: "📈", title: "Growth", desc: "GitHub, analytics" },
-    { page: "page-intel", ic: "🌍", title: "Intelligence", desc: "Marchés, Algérie, Ukraine, IND" },
+    { page: "page-chat", ic: "✦", title: "AI Chat", desc: "Envoyer un message" },
+    { page: "page-work", ic: "🏢", title: "Work", desc: "ZARA Logistics Hub" },
+    { page: "page-life", ic: "🚉", title: "Trains NS", desc: "Arnhem → Utrecht" },
     { page: "page-fin", ic: "💰", title: "Finance", desc: "Portefeuille & budget" },
-    { page: "page-work", ic: "🏢", title: "Work", desc: "Utrecht team & outils Inditex" },
-    { page: "page-life", ic: "🚉", title: "Vie quotidienne", desc: "Trains NS & météo Arnhem" },
+    { page: "page-inbox", ic: "📬", title: "Inbox", desc: "Communications" },
+    { page: "page-intel", ic: "🌍", title: "Intelligence", desc: "Marchés, Algérie, Ukraine" },
+    { page: "page-biz", ic: "📈", title: "Growth", desc: "GitHub, analytics" },
     { page: "page-auto", ic: "⚙️", title: "Automation", desc: "Journal & triggers" },
   ];
   const grid = el("cmdModules");
@@ -376,12 +464,12 @@ async function renderCmd() {
       .map(
         (m) =>
           `<div class="quick-card" data-goto="${m.page}">
-        <span class="quick-card-icon">${m.ic}</span>
-        <div>
-          <div class="quick-card-title">${m.title}</div>
-          <div class="quick-card-desc">${esc(m.desc)}</div>
-        </div>
-      </div>`,
+            <span class="quick-card-icon">${m.ic}</span>
+            <div>
+              <div class="quick-card-title">${m.title}</div>
+              <div class="quick-card-desc">${esc(m.desc)}</div>
+            </div>
+          </div>`,
       )
       .join("");
     grid
@@ -392,14 +480,12 @@ async function renderCmd() {
 
 // ══ COMMUNICATIONS / INBOX ══════════════════════════════════════════════
 
-// Open (or focus) a named window so the account "stays always open"
 function openAccount(url, windowName) {
   const w = window.open(url, windowName, "noopener");
   if (w) w.focus();
 }
 
 function renderInbox() {
-  // ── Messaging launch pads (Telegram ×2, WhatsApp ×2, Instagram ×2) ──
   const messaging = [
     {
       ic: "✈️",
@@ -486,7 +572,6 @@ function renderInbox() {
     });
   }
 
-  // ── Social networks ──
   const socials = [
     { ic: "💼", name: "LinkedIn", url: "https://www.linkedin.com", win: "nexora-linkedin" },
     { ic: "🔴", name: "Reddit", url: "https://www.reddit.com", win: "nexora-reddit" },
@@ -514,7 +599,6 @@ function renderInbox() {
     });
   }
 
-  // ── Approval workflow ──
   const approvalBox = el("inboxApprovalSettings");
   if (approvalBox) {
     approvalBox.innerHTML = `
@@ -547,9 +631,15 @@ async function renderProviders() {
     box.innerHTML =
       all
         .map((p) => {
-          const okBadge = p.configured
-            ? `<span class="badge b-ok" style="font-size:9px">✓ Actif</span>`
-            : `<span class="badge b-off" style="font-size:9px">Non configuré</span>`;
+          const routerStatus = p.routerStatus || (p.configured ? "ACTIVE" : "NOT_CONFIGURED");
+          let statusBadge;
+          if (routerStatus === "ACTIVE") {
+            statusBadge = `<span class="badge b-ok" style="font-size:9px">✓ Actif</span>`;
+          } else if (routerStatus === "STANDBY") {
+            statusBadge = `<span class="badge b-w" style="font-size:9px">⏸ Standby</span>`;
+          } else {
+            statusBadge = `<span class="badge b-off" style="font-size:9px">Non configuré</span>`;
+          }
           const tierBadge =
             p.tier === "pro"
               ? `<span class="badge b-w" style="font-size:9px">Pro</span>`
@@ -567,7 +657,7 @@ async function renderProviders() {
             }
           </div>
           <div class="provider-actions">
-            ${okBadge} ${tierBadge}
+            ${statusBadge} ${tierBadge}
             ${
               p.getKey
                 ? `<a href="${esc(p.getKey)}" target="_blank" rel="noopener" class="provider-link">Obtenir clé →</a>`
@@ -579,9 +669,8 @@ async function renderProviders() {
         .join("") +
       `<div class="alert a-info" style="margin-top:12px;font-size:11.5px;margin-bottom:0">
         <span class="ai">💡</span>
-        <span>Ajoutez la variable d'environnement au démarrage du serveur :
-        <br><code style="font-size:10px">GROQ_API_KEY=gsk_... node server.js</code>
-        <br>NEXORA cascade automatiquement : Groq → Gemini → OpenRouter → Mistral → LiteLLM/Claude.</span>
+        <span>Cascade automatique : Groq → Gemini → OpenRouter → NVIDIA → Cohere → LiteLLM/Claude.
+        <br><code style="font-size:10px">GROQ_API_KEY=gsk_... node server.js</code></span>
       </div>`;
   } catch (_) {
     if (box)
@@ -592,7 +681,6 @@ async function renderProviders() {
 // ══ BUSINESS & GROWTH ═══════════════════════════════════════════════════
 
 async function renderBiz() {
-  // GitHub
   try {
     const data = await apiFetch("/api/widgets/github?user=Qlf296");
     const badge = data.demo
@@ -619,7 +707,6 @@ async function renderBiz() {
       `<div class="alert a-d"><span class="ai">⚠️</span><span>GitHub inaccessible.</span></div>`;
   }
 
-  // Reddit community
   try {
     const data = await apiFetch("/api/widgets/reddit?sub=webdev");
     const badge = data.demo
@@ -648,7 +735,6 @@ async function renderBiz() {
 // ══ INTELLIGENCE ════════════════════════════════════════════════════════
 
 async function renderIntel() {
-  // Finance (key markets)
   try {
     const data = await apiFetch("/api/widgets/finance?symbols=BTC-USD,VWRL.AS,IWDA.AS,EUNL.DE,VTI");
     const badge = data.demo
@@ -675,7 +761,6 @@ async function renderIntel() {
       `<div class="alert a-d"><span class="ai">⚠️</span><span>Finance inaccessible.</span></div>`;
   }
 
-  // Algeria
   try {
     const data = await apiFetch("/api/widgets/reddit?sub=algeria");
     const badge = data.demo
@@ -694,7 +779,6 @@ async function renderIntel() {
       `<div class="alert a-d"><span class="ai">⚠️</span><span>Reddit inaccessible.</span></div>`;
   }
 
-  // Ukraine
   try {
     const data = await apiFetch("/api/widgets/reddit?sub=ukraine");
     const badge = data.demo
@@ -717,7 +801,6 @@ async function renderIntel() {
 // ══ FINANCE & INVESTMENTS ════════════════════════════════════════════════
 
 async function renderFinance() {
-  // Portfolio
   try {
     const data = await apiFetch(
       "/api/widgets/finance?symbols=BTC-USD,VWRL.AS,IWDA.AS,EUNL.DE,VTI,AAPL",
@@ -743,10 +826,8 @@ async function renderFinance() {
       `<div class="alert a-d"><span class="ai">⚠️</span><span>Finance inaccessible.</span></div>`;
   }
 
-  // Budget
   renderBudget();
 
-  // Wire up ETF simulator button (safe to call multiple times)
   el("simCalcBtn")?.removeEventListener("click", calcSim);
   el("simCalcBtn")?.addEventListener("click", calcSim);
 }
@@ -820,61 +901,125 @@ function calcSim() {
 
 // ══ WORK & PROJECTS ══════════════════════════════════════════════════════
 
-// ── ZARA Hub section map (space + display label) ─────────────────
-const ZARA_SECS = {
-  dashboard: { space: "store", label: "📊 Dash" },
-  team: { space: "store", label: "👥 Team" },
-  dayplan: { space: "store", label: "🗓 Day Plan" },
-  skills: { space: "store", label: "🎓 Skills" },
-  followup: { space: "store", label: "📌 Staff" },
-  sevendays: { space: "store", label: "🛡 7 Days" },
-  feedback: { space: "store", label: "📝 Feedback" },
-  dreport: { space: "store", label: "📋 Report" },
-  reminder: { space: "store", label: "🔔 Alert" },
-  "me-dash": { space: "me", label: "💶 Salary" },
-  "me-shifts": { space: "me", label: "🕐 Shifts" },
-  "me-audit": { space: "me", label: "⚖ Audit" },
-  "me-import": { space: "me", label: "📥 Data" },
-  "me-set": { space: "me", label: "⚙ Settings" },
+// ── CSS injected into the ZARA iframe to hide its own nav bars ──────────────
+// ZARA HUB has a fixed .nav (top, 56px) and .tab-bar (bottom, 76px).
+// When embedded in NEXORA, those duplicate the dock + pills → double command center.
+// Same-origin access (/tools/) lets us inject a <style> element directly.
+const ZARA_EMBED_CSS = `
+  /* NEXORA embed mode ── hide ZARA HUB's internal navigation */
+  .nav, .hub-nav { display: none !important; }
+  .tab-bar { display: none !important; }
+  .main {
+    padding-top: 4px !important;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px) !important;
+  }
+  .me-main {
+    padding-top: 4px !important;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px) !important;
+  }
+  /* sub-nav bar sometimes appears as a second fixed bar */
+  body.hub-sub .main,
+  body.hub-sub .me-main {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 46px) !important;
+  }
+  /* In embed mode the ZARA HUB nav (56px) is hidden — reset dbar sticky offset
+     so it sticks right at the top of the iframe viewport instead of 56px down */
+  .dbar { top: 0 !important; }
+`;
+
+function injectZaraEmbedCSS(iframe) {
+  if (!iframe) return;
+  try {
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc || !doc.head) return;
+    // Inject hide-nav stylesheet once
+    if (!doc.getElementById("nexora-embed-css")) {
+      const s = doc.createElement("style");
+      s.id = "nexora-embed-css";
+      s.textContent = ZARA_EMBED_CSS;
+      doc.head.appendChild(s);
+    }
+    // Sync NEXORA theme → ZARA HUB (so both always match)
+    const isLight = document.body.classList.contains("light");
+    doc.body.classList.toggle("light", isLight);
+  } catch (_) {
+    // Cross-origin guard — no-op if same-origin access is blocked
+  }
+}
+
+function toggleZaraFullscreen() {
+  const slot = el("zaraFrameWrap");
+  const btn = el("toolExpandBtn");
+  if (!slot || !btn) return;
+  const isFs = slot.classList.toggle("wf-fullscreen");
+  btn.textContent = isFs ? "✕" : "⤢";
+  btn.title = isFs ? "Quitter plein écran" : "Plein écran";
+  btn.setAttribute("aria-label", isFs ? "Exit fullscreen" : "Toggle fullscreen");
+  document.body.style.overflow = isFs ? "hidden" : "";
+  // In fullscreen: re-enable ZARA HUB's own nav (NEXORA nav is out of view).
+  // In normal mode: keep ZARA HUB nav hidden (NEXORA is the sole command center).
+  try {
+    const embedStyle = el("toolFrameInditex")?.contentDocument?.getElementById("nexora-embed-css");
+    if (embedStyle) embedStyle.disabled = isFs;
+  } catch (_) {}
+}
+
+// Single source of truth for all ZARA sections.
+// null entries render as visual separators (|) in the pill bar — no navigation level added.
+const WORK_MODES = {
+  store: [
+    { page: "dashboard", space: "store", label: "📊 Dash" },
+    { page: "dayplan", space: "store", label: "🗓 Day Plan" },
+    { page: "skills", space: "store", label: "🎓 Skills" },
+    null, // ── Live / Team
+    { page: "team", space: "store", label: "👥 Team" },
+    { page: "followup", space: "store", label: "📌 Staff" },
+    { page: "sevendays", space: "store", label: "🛡 7 Days" },
+    null, // ── Team / Reports
+    { page: "feedback", space: "store", label: "📝 Feedback" },
+    { page: "dreport", space: "store", label: "📋 Report" },
+    { page: "reminder", space: "store", label: "🔔 Alert" },
+    null, // ── Reports / Schedule
+    { page: "schedule", space: "schedule", label: "📅 Schedule" },
+  ],
+  me: [
+    { page: "me-dash", space: "me", label: "💶 Salary" },
+    { page: "me-shifts", space: "me", label: "🕐 Shifts" },
+    { page: "me-audit", space: "me", label: "⚖ Audit" },
+    { page: "me-import", space: "me", label: "📥 Data" },
+    { page: "me-set", space: "me", label: "⚙ Settings" },
+  ],
 };
 
-// Navigate ZARA iframe to a specific section (same-origin → direct call)
+// Flat lookup map — replaces the removed ZARA_SECS (derived, never duplicated)
+const SECTION_MAP = Object.values(WORK_MODES)
+  .flat()
+  .filter(Boolean)
+  .reduce((acc, s) => {
+    acc[s.page] = s;
+    return acc;
+  }, {});
+
 function zaraGo(space, pageId) {
   const fInditex = el("toolFrameInditex");
   const fSchedule = el("toolFrameSchedule");
   if (!fInditex) return;
 
-  // ── Switch to Schedule mode ──────────────────────────────────────
+  // ── Active pill ──
+  document.querySelectorAll(".work-pill[data-page]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.page === pageId);
+  });
+
   if (space === "schedule") {
     fInditex.style.display = "none";
     fSchedule.style.display = "block";
     if (!fSchedule.src && fSchedule.dataset.src) fSchedule.src = fSchedule.dataset.src;
-
-    document.querySelectorAll(".zara-sec-btn").forEach((b) => b.classList.remove("active"));
-    el("zaraScheduleBtn")?.classList.add("active");
-    if (el("zaraFrameLabel")) el("zaraFrameLabel").textContent = "📅 Schedule — Équipe";
-    if (el("toolExpandLink")) el("toolExpandLink").href = "/tools/schedule-team.html";
     return;
   }
 
-  // ── Switch to ZARA section ───────────────────────────────────────
   fInditex.style.display = "block";
   fSchedule.style.display = "none";
 
-  // Update nav highlights
-  document.querySelectorAll(".zara-sec-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.page === pageId);
-  });
-  el("zaraScheduleBtn")?.classList.remove("active");
-
-  // Update topbar
-  const sec = ZARA_SECS[pageId];
-  if (sec && el("zaraFrameLabel")) el("zaraFrameLabel").textContent = sec.label;
-  if (el("toolExpandLink")) el("toolExpandLink").href = "/tools/inditex-logistic.html";
-
-  // Navigate inside the iframe via same-origin contentWindow call.
-  // Use typeof-check instead of a dataset flag — the flag can miss if
-  // the iframe already finished loading before the listener was wired.
   function navigate() {
     try {
       fInditex.contentWindow.hubShow(space, pageId);
@@ -892,68 +1037,807 @@ function zaraGo(space, pageId) {
   } else {
     fInditex.addEventListener("load", function onLoad() {
       fInditex.removeEventListener("load", onLoad);
+      injectZaraEmbedCSS(fInditex); // hide ZARA HUB's own nav bars on first load
       navigate();
     });
   }
 }
 
-// Wire section picker buttons (called once on first Work tab visit)
-function wireZaraSections() {
-  if (el("zaraNavCard")?.dataset.wired) return;
-  if (el("zaraNavCard")) el("zaraNavCard").dataset.wired = "1";
+// ══ WORK COMMAND CENTER ══════════════════════════════════════════════════════
 
-  document.querySelectorAll(".zara-sec-btn[data-page]").forEach((btn) => {
-    btn.addEventListener("click", () => zaraGo(btn.dataset.space, btn.dataset.page));
+// ── Pill order persistence ──────────────────────────────────────────────────
+
+function getPillOrder(mode) {
+  try {
+    const v = localStorage.getItem(`nxr_porder_${mode}`);
+    return v ? JSON.parse(v) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function savePillOrder(mode) {
+  const pillsEl = el("workNavPills");
+  if (!pillsEl) return;
+  const order = [...pillsEl.querySelectorAll(".work-pill[data-page]")].map((p) => p.dataset.page);
+  localStorage.setItem(`nxr_porder_${mode}`, JSON.stringify(order));
+}
+
+// ── Drag-to-reorder (desktop HTML5 drag + touch-friendly cursor feedback) ──
+
+function setupPillDrag(pillsEl, mode) {
+  let dragEl = null;
+  let _isDragging = false;
+  let lastTarget = null;
+
+  pillsEl.addEventListener("dragstart", (e) => {
+    const pill = e.target.closest(".work-pill[data-page]");
+    if (!pill) {
+      e.preventDefault();
+      return;
+    }
+    dragEl = pill;
+    _isDragging = false;
+    lastTarget = null;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", ""); // Required for Firefox
+    requestAnimationFrame(() => {
+      if (dragEl) dragEl.classList.add("dragging");
+    });
   });
-  el("zaraScheduleBtn")?.addEventListener("click", () => zaraGo("schedule", "schedule"));
+
+  pillsEl.addEventListener("dragend", () => {
+    if (dragEl) dragEl.classList.remove("dragging");
+    pillsEl.querySelectorAll(".drag-over").forEach((p) => p.classList.remove("drag-over"));
+    dragEl = null;
+    lastTarget = null;
+    // Keep flag a few ms so click handler doesn't navigate after drag
+    setTimeout(() => {
+      _isDragging = false;
+    }, 60);
+  });
+
+  pillsEl.addEventListener("dragover", (e) => {
+    const pill = e.target.closest(".work-pill[data-page]");
+    if (!pill || !dragEl || pill === dragEl) return;
+    e.preventDefault();
+    _isDragging = true;
+
+    const rect = pill.getBoundingClientRect();
+    const insertBefore = e.clientX < rect.left + rect.width / 2;
+    const insertTarget = insertBefore ? pill : pill.nextSibling;
+
+    if (insertTarget === lastTarget) return; // No redundant DOM ops
+    lastTarget = insertTarget;
+
+    pillsEl.querySelectorAll(".drag-over").forEach((p) => p.classList.remove("drag-over"));
+    pill.classList.add("drag-over");
+    pillsEl.insertBefore(dragEl, insertTarget);
+  });
+
+  pillsEl.addEventListener("drop", (e) => {
+    e.preventDefault();
+    pillsEl.querySelectorAll(".drag-over").forEach((p) => p.classList.remove("drag-over"));
+    savePillOrder(mode);
+  });
+
+  // Expose drag flag on the element so click handlers can gate navigation
+  pillsEl._isDragging = () => _isDragging;
+
+  // Add draggable attribute to all current pills
+  pillsEl
+    .querySelectorAll(".work-pill[data-page]")
+    .forEach((p) => p.setAttribute("draggable", "true"));
+}
+
+// ── showWorkMode ────────────────────────────────────────────────────────────
+
+function showWorkMode(mode) {
+  // Msg is a CTA action, not a navigation mode
+  if (mode === "msg") {
+    openMsgSheet();
+    return;
+  }
+
+  const pillsEl = el("workNavPills");
+  if (!pillsEl) return;
+
+  // Update dock active state
+  document.querySelectorAll(".work-dock-btn[data-mode]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === mode);
+  });
+
+  const sections = WORK_MODES[mode];
+  if (!sections) return;
+
+  // Apply saved drag order if present (strips null separators to keep order clean)
+  const savedOrder = getPillOrder(mode);
+  let orderedSections;
+
+  if (savedOrder) {
+    const realSections = sections.filter(Boolean);
+    // Map saved IDs back to section objects, skip unknowns
+    const ordered = savedOrder.map((id) => realSections.find((s) => s.page === id)).filter(Boolean);
+    // Append any new sections not yet in the saved order
+    realSections.forEach((s) => {
+      if (!ordered.includes(s)) ordered.push(s);
+    });
+    orderedSections = ordered; // No null separators in custom order
+  } else {
+    orderedSections = sections; // Default order keeps null separators
+  }
+
+  // Render pill row
+  pillsEl.innerHTML = orderedSections
+    .map((s) =>
+      s === null
+        ? `<span class="work-pill-sep" aria-hidden="true"></span>`
+        : `<button class="work-pill" data-page="${s.page}" data-space="${s.space}">${s.label}</button>`,
+    )
+    .join("");
+
+  // Wire pill clicks (gate on drag flag)
+  pillsEl.querySelectorAll(".work-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (pillsEl._isDragging?.()) return;
+      zaraGo(btn.dataset.space, btn.dataset.page);
+    });
+  });
+
+  // Enable drag-to-reorder
+  setupPillDrag(pillsEl, mode);
+
+  // Auto-navigate to first real section
+  const first = orderedSections.find((s) => s && s !== null);
+  if (first) zaraGo(first.space, first.page);
+}
+
+function openMsgSheet() {
+  el("msgSheet")?.classList.add("open");
+  el("msgSheetBackdrop")?.classList.add("open");
+  document.body.style.overflow = "hidden";
+  // Load today's team context in background (cached after first call)
+  if (!staffMsgState.teamData && !staffMsgState.loadingTeam) {
+    loadStaffContext();
+  }
+  // Clear previous result + selection on reopen
+  const resultBox = el("staffMsgResult");
+  if (resultBox) resultBox.innerHTML = "";
+}
+
+// Fix #2 — removed the dead hasActive branch (Msg never gets .active, so hasActive
+// was always true and the if-block never ran)
+function closeMsgSheet() {
+  el("msgSheet")?.classList.remove("open");
+  el("msgSheetBackdrop")?.classList.remove("open");
+  document.body.style.overflow = "";
+}
+
+function wireWork() {
+  const pillsEl = el("workNavPills");
+  if (pillsEl?.dataset.wired) return;
+  if (pillsEl) pillsEl.dataset.wired = "1";
+
+  // ── Dock buttons → mode switch
+  document.querySelectorAll(".work-dock-btn").forEach((btn) => {
+    btn.addEventListener("click", () => showWorkMode(btn.dataset.mode));
+  });
+
+  // ── Absent chip → toggle absence panel
+  el("wStatAbs")?.addEventListener("click", () => {
+    const panel = el("workAbsPanel");
+    if (panel) panel.hidden = !panel.hidden;
+  });
+
+  // ── Fullscreen toggle — stays inside NEXORA (no new tab)
+  el("toolExpandBtn")?.addEventListener("click", toggleZaraFullscreen);
+
+  // ── Inject embed CSS immediately if iframe already loaded
+  injectZaraEmbedCSS(el("toolFrameInditex"));
+
+  // ── Sheet close & backdrop
+  el("msgSheetClose")?.addEventListener("click", closeMsgSheet);
+  el("msgSheetBackdrop")?.addEventListener("click", closeMsgSheet);
+
+  // ── Language picker
+  document.querySelectorAll(".staff-lang-btn[data-lang]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".staff-lang-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      staffMsgState.lang = btn.dataset.lang;
+    });
+  });
+
+  // ── Message type selector (Team Update / Direct Message)
+  document.querySelectorAll(".staff-msg-type").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".staff-msg-type").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const isDm = btn.dataset.type === "direct-message";
+      const dmWrap = el("staffDmWrap");
+      const teamWrap = el("teamUpdateWrap");
+      if (dmWrap) dmWrap.hidden = !isDm;
+      if (teamWrap) teamWrap.hidden = isDm;
+    });
+  });
+
+  // ── Live assign-match preview on DM textarea input
+  el("staffTaskInput")?.addEventListener("input", updateAssignMatches);
+
+  // ── Generate button
+  el("staffGenBtn")?.addEventListener("click", generateStaffMessage);
+
+  // ── Init: show Store mode
+  showWorkMode("store");
+}
+
+// ══ STAFF MESSAGE GENERATOR ══════════════════════════════════════════════
+
+// Language config (5 output languages)
+const MSG_LANGS = [
+  { code: "en", label: "English" },
+  { code: "fr", label: "French" },
+  { code: "nl", label: "Dutch" },
+  { code: "uk", label: "Ukrainian" },
+  { code: "ru", label: "Russian" },
+];
+
+// Runtime state for the message sheet
+const staffMsgState = {
+  lang: "en", // selected output language code
+  teamData: null, // cached /api/widgets/team response
+  loadingTeam: false,
+};
+
+// Extract the first (given) name from "LastName, FirstName" or "FirstName LastName"
+function getFirstName(fullName) {
+  if (!fullName) return fullName;
+  if (fullName.includes(",")) {
+    const after = fullName.split(",")[1]?.trim();
+    return after ? after.split(/\s+/)[0] : fullName.split(",")[0].trim();
+  }
+  return fullName.split(/\s+/)[0];
+}
+
+// Fuzzy-match a typed name against the team employee list
+function findStaffMember(query, employees) {
+  if (!query || !employees?.length) return null;
+  const q = query.toLowerCase().trim();
+  let m = employees.find((e) => e.name.toLowerCase() === q);
+  if (m) return m;
+  m = employees.find((e) =>
+    e.name
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .some((w) => w.startsWith(q)),
+  );
+  if (m) return m;
+  return employees.find((e) => e.name.toLowerCase().includes(q)) || null;
+}
+
+// ── Task assignment parsing & live preview ───────────────────────────────────
+
+// Parse "Name: task" or "Name - task" lines from the DM textarea
+// Returns [{rawName, employee, firstName, role, task}]
+function parseTaskAssignments(text, employees) {
+  if (!text?.trim()) return [];
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const colonIdx = line.indexOf(":");
+      const dashIdx = line.indexOf(" - ");
+      let rawName, task;
+      if (colonIdx > 0 && (dashIdx < 0 || colonIdx <= dashIdx)) {
+        rawName = line.slice(0, colonIdx).trim();
+        task = line.slice(colonIdx + 1).trim();
+      } else if (dashIdx > 0) {
+        rawName = line.slice(0, dashIdx).trim();
+        task = line.slice(dashIdx + 3).trim();
+      } else {
+        rawName = line;
+        task = "";
+      }
+      const employee = findStaffMember(rawName, employees);
+      const firstName = employee ? getFirstName(employee.name) : rawName;
+      const role = employee?.role || "associate";
+      return { rawName, employee, firstName, role, task };
+    })
+    .filter((a) => a.rawName);
+}
+
+// Live preview: show recognized vs unknown names under the DM textarea
+function updateAssignMatches() {
+  const inp = el("staffTaskInput");
+  const preview = el("staffAssignMatches");
+  if (!inp || !preview) return;
+  const employees = staffMsgState.teamData?.employees || [];
+  if (!inp.value.trim()) {
+    preview.innerHTML = "";
+    return;
+  }
+  const assignments = parseTaskAssignments(inp.value, employees);
+  if (!assignments.length) {
+    preview.innerHTML = "";
+    return;
+  }
+  preview.innerHTML = assignments
+    .map((a) => {
+      if (a.employee) {
+        return `<div class="staff-assign-match-row found">
+        <span class="staff-assign-match-icon">✅</span>
+        <span class="staff-assign-match-name">${esc(a.firstName)}</span>
+        <span class="staff-assign-match-role">${esc(a.employee.name)}${a.role ? " · " + esc(a.role) : ""}</span>
+        ${a.task ? `<span class="staff-assign-match-task">${esc(a.task)}</span>` : ""}
+      </div>`;
+      }
+      return `<div class="staff-assign-match-row not-found">
+      <span class="staff-assign-match-icon">⚠️</span>
+      <span class="staff-assign-match-name">${esc(a.rawName)}</span>
+      <span class="staff-assign-match-role" style="color:var(--dan)">not in team list</span>
+      ${a.task ? `<span class="staff-assign-match-task">${esc(a.task)}</span>` : ""}
+    </div>`;
+    })
+    .join("");
+}
+
+// ── Template message engine (works without AI — instant, context-aware) ──────
+
+const DAY_I18N = {
+  Monday: { fr: "lundi", nl: "maandag", uk: "понеділок", ru: "понедельник" },
+  Tuesday: { fr: "mardi", nl: "dinsdag", uk: "вівторок", ru: "вторник" },
+  Wednesday: { fr: "mercredi", nl: "woensdag", uk: "середу", ru: "среду" },
+  Thursday: { fr: "jeudi", nl: "donderdag", uk: "четвер", ru: "четверг" },
+  Friday: { fr: "vendredi", nl: "vrijdag", uk: "п'ятницю", ru: "пятницу" },
+  Saturday: { fr: "samedi", nl: "zaterdag", uk: "суботу", ru: "субботу" },
+  Sunday: { fr: "dimanche", nl: "zondag", uk: "неділю", ru: "воскресенье" },
+};
+
+function generateTemplateMsg(type, lang, teamData, staff) {
+  const rawDay = teamData?.todayName || new Date().toLocaleDateString("en-GB", { weekday: "long" });
+  const teamSz = teamData?.teamSize ?? "?";
+  const absences = teamData?.todayAbsences || [];
+  const absNames = absences.map((a) => getFirstName(a.name)).join(", ");
+
+  const dayL =
+    {
+      en: rawDay,
+      fr: DAY_I18N[rawDay]?.fr,
+      nl: DAY_I18N[rawDay]?.nl,
+      uk: DAY_I18N[rawDay]?.uk,
+      ru: DAY_I18N[rawDay]?.ru,
+    }[lang] || rawDay;
+
+  const teamStr =
+    {
+      en: `${teamSz} people`,
+      fr: `${teamSz} personnes`,
+      nl: `${teamSz} medewerkers`,
+      uk: `${teamSz} людей`,
+      ru: `${teamSz} человек`,
+    }[lang] || `${teamSz} people`;
+
+  const absLine = absences.length
+    ? {
+        en: `\nℹ️ Absent today: ${absNames}.`,
+        fr: `\nℹ️ Absent(e)(s) aujourd'hui : ${absNames}.`,
+        nl: `\nℹ️ Vandaag afwezig: ${absNames}.`,
+        uk: `\nℹ️ Відсутні сьогодні: ${absNames}.`,
+        ru: `\nℹ️ Отсутствуют сегодня: ${absNames}.`,
+      }[lang] || ""
+    : "";
+
+  if (type === "team-update") {
+    return (
+      {
+        en: `Good morning, team! 🏢\n\nIt's ${dayL} and we have ${teamStr} on the floor. Today's focus:\n→ Receiving accuracy — count twice, verify before sign-off\n→ Processing flow — keep the line moving from intake to racks\n→ Communication — flag any issues early so we stay on track${absLine}\n\nLet's make today a great shift! 💪`,
+        fr: `Bonjour l'équipe ! 🏢\n\nCe ${dayL}, nous sommes ${teamStr} sur le terrain. Priorités du jour :\n→ Précision à la réception — comptez deux fois, vérifiez avant validation\n→ Fluidité — maintenez le rythme de la réception aux rayons\n→ Communication — signalez tout problème rapidement${absLine}\n\nBonne journée à tous ! 💪`,
+        nl: `Goedemorgen team! 🏢\n\nVandaag (${dayL}) zijn we met ${teamStr} op de vloer. Focus van vandaag:\n→ Nauwkeurigheid bij ontvangst — tel twee keer, controleer voor akkoord\n→ Doorstroom — houd het tempo van ontvangst tot rekken\n→ Communicatie — meld problemen direct${absLine}\n\nGoede dienst iedereen! 💪`,
+        uk: `Доброго ранку, команда! 🏢\n\nСьогодні ${dayL} і нас ${teamStr} на зміні. Пріоритети:\n→ Точність прийому — рахуйте двічі, перевіряйте перед підписом\n→ Темп обробки — підтримуйте потік від приймання до стелажів\n→ Комунікація — одразу повідомляйте про проблеми${absLine}\n\nГарної та продуктивної зміни! 💪`,
+        ru: `Доброе утро, команда! 🏢\n\nСегодня ${dayL} и нас ${teamStr} на смене. Приоритеты:\n→ Точность приёма — считайте дважды, проверяйте перед подписанием\n→ Темп обработки — поддерживайте поток от приёмки до стеллажей\n→ Коммуникация — сразу сообщайте о проблемах${absLine}\n\nХорошей и продуктивной смены! 💪`,
+      }[lang] || ""
+    );
+  }
+
+  // Direct message
+  if (!staff) return "";
+  const firstName = getFirstName(staff.name);
+  const role = staff.role || "associate";
+
+  return (
+    {
+      en: `Hi ${firstName}! 👋\n\nQuick message before your shift — your work as ${role} is noticed and valued. Keep up the great energy!\n\nToday's focus for you: stay sharp on accuracy and keep the flow going. If anything comes up during the shift, reach out directly.\n\nHave a great shift! 🙌`,
+      fr: `Salut ${firstName} ! 👋\n\nUn petit message avant ta prise de poste — ton travail en tant que ${role} est remarqué et apprécié. Continue comme ça !\n\nAujourd'hui : reste concentré(e) sur la précision et maintiens le rythme. N'hésite pas à me contacter si tu as besoin de quoi que ce soit.\n\nBonne journée ! 🙌`,
+      nl: `Hoi ${firstName}! 👋\n\nEven een berichtje voor je dienst — je inzet als ${role} wordt opgemerkt en gewaardeerd. Ga zo door!\n\nVandaag: focus op nauwkeurigheid en houd het tempo er in. Als er iets is tijdens de dienst, spreek me gerust aan.\n\nGoede dag! 🙌`,
+      uk: `Привіт, ${firstName}! 👋\n\nКороткий меседж перед змінею — твоя робота як ${role} помічена і дуже цінується. Так тримати!\n\nСьогодні зосередься на точності та підтримуй темп. Якщо щось виникне під час зміни — звертайся одразу.\n\nГарного дня! 🙌`,
+      ru: `Привет, ${firstName}! 👋\n\nКороткое сообщение перед сменой — твоя работа как ${role} замечена и высоко ценится. Так держать!\n\nСегодня: сосредоточься на точности и поддерживай темп работы. Если что-то возникнет во время смены — обращайся сразу.\n\nХорошего дня! 🙌`,
+    }[lang] || ""
+  );
+}
+
+// Load the team context (called on sheet open)
+async function loadStaffContext() {
+  if (staffMsgState.loadingTeam) return;
+  staffMsgState.loadingTeam = true;
+  const ctx = el("staffCtxBar");
+  if (ctx) {
+    ctx.textContent = "⏳ Loading today's team…";
+    ctx.className = "staff-ctx-bar loaded";
+  }
+  try {
+    const data = await apiFetch("/api/widgets/team");
+    staffMsgState.teamData = data;
+    if (ctx) {
+      if (data.demo) {
+        ctx.textContent = "ℹ️ Team data unavailable — messages will be generated without context.";
+      } else {
+        const absNames = (data.todayAbsences || []).map((a) => getFirstName(a.name)).join(", ");
+        const absLine = absNames ? ` · Absent: ${absNames}` : " · Full team present";
+        ctx.textContent = `📋 ${data.todayName} · ${data.teamSize} members${absLine}`;
+      }
+    }
+  } catch (_) {
+    if (ctx) ctx.textContent = "⚠️ Could not load team data.";
+  } finally {
+    staffMsgState.loadingTeam = false;
+  }
+}
+
+// Build a team context block for the AI prompt
+function buildTeamContext() {
+  const data = staffMsgState.teamData;
+  if (!data || data.demo) return "";
+  const today = data.todayName || new Date().toLocaleDateString("en-GB", { weekday: "long" });
+  const dateStr = new Date().toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const teamSize = data.teamSize ?? "?";
+  const absences = data.todayAbsences || [];
+  const absLine = absences.length
+    ? `${absences.length} absent today (${absences.map((a) => a.name).join(", ")})`
+    : "Full team present";
+  const workingNames = (data.employees || [])
+    .filter((e) => !absences.find((a) => a.name === e.name))
+    .map((e) => e.name)
+    .slice(0, 20)
+    .join(", ");
+  return (
+    `\n\n--- TEAM CONTEXT ---\nDate: ${today}, ${dateStr}\n` +
+    `Location: ZARA Utrecht, Netherlands (inbound logistics / warehouse)\n` +
+    `Team: ${teamSize} members. ${absLine}.\n` +
+    (workingNames ? `Working today: ${workingNames}.\n` : "") +
+    `---`
+  );
+}
+
+// Language-specific AI output instructions
+const LANG_INSTRUCTIONS = {
+  en: "Write entirely in professional English.",
+  fr: "Rédige entièrement en français professionnel.",
+  nl: "Schrijf volledig in professioneel Nederlands.",
+  uk: "Пиши повністю українською мовою у професійному стилі.",
+  ru: "Пиши полностью на русском языке в профессиональном стиле.",
+};
+
+// ── SSE streaming helper ─────────────────────────────────────────────────────
+async function streamChat(systemMsg, userPrompt) {
+  const resp = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messages: [
+        { role: "system", content: systemMsg },
+        { role: "user", content: userPrompt },
+      ],
+      tier: "auto",
+    }),
+  });
+  if (!resp.ok || !resp.body) return null;
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "",
+    full = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop();
+    for (const line of lines) {
+      const tr = line.trim();
+      if (!tr.startsWith("data:")) continue;
+      const pay = tr.slice(5).trim();
+      if (pay === "[DONE]") continue;
+      try {
+        const d = JSON.parse(pay)?.choices?.[0]?.delta?.content;
+        if (d) full += d;
+      } catch (_) {}
+    }
+  }
+  return full || null;
+}
+
+// Template: team update wrapping user's raw context in polished greeting
+function generateTeamUpdateWithContext(lang, context, teamData) {
+  const rawDay = teamData?.todayName || new Date().toLocaleDateString("en-GB", { weekday: "long" });
+  const absences = teamData?.todayAbsences || [];
+  const absNames = absences.map((a) => getFirstName(a.name)).join(", ");
+  const absLine = absences.length
+    ? {
+        en: `\nℹ️ Absent today: ${absNames}.`,
+        fr: `\nℹ️ Absent(e)(s) aujourd'hui : ${absNames}.`,
+        nl: `\nℹ️ Vandaag afwezig: ${absNames}.`,
+        uk: `\nℹ️ Відсутні сьогодні: ${absNames}.`,
+        ru: `\nℹ️ Отсутствуют сегодня: ${absNames}.`,
+      }[lang] || ""
+    : "";
+  const ctx = context.trim();
+  return (
+    {
+      en: `Good morning, team! 🏢\n\n${ctx}${absLine}\n\nLet's make it a great shift! 💪`,
+      fr: `Bonjour l'équipe ! 🏢\n\n${ctx}${absLine}\n\nBonne journée à tous ! 💪`,
+      nl: `Goedemorgen team! 🏢\n\n${ctx}${absLine}\n\nGoede dienst iedereen! 💪`,
+      uk: `Доброго ранку, команда! 🏢\n\n${ctx}${absLine}\n\nГарної та продуктивної зміни! 💪`,
+      ru: `Доброе утро, команда! 🏢\n\n${ctx}${absLine}\n\nХорошей и продуктивной смены! 💪`,
+    }[lang] || `Good morning, team! 🏢\n\n${ctx}${absLine}\n\nGreat shift! 💪`
+  );
+}
+
+// Template: direct message with explicit task injected
+function generateTaskTemplateDM(lang, firstName, role, task) {
+  const t = task ? task.charAt(0).toUpperCase() + task.slice(1) : null;
+  if (!t) {
+    return generateTemplateMsg("direct-message", lang, staffMsgState.teamData, {
+      name: firstName,
+      role,
+    });
+  }
+  return (
+    {
+      en: `Hi ${firstName}! 👋\n\nFor today's shift:\n→ ${t}\n\nIf you have any questions during the shift, feel free to reach out. Have a great day! 🙌`,
+      fr: `Salut ${firstName} ! 👋\n\nPour ta prise de poste aujourd'hui :\n→ ${t}\n\nN'hésite pas à me contacter si tu as des questions en cours de journée. Bonne journée ! 🙌`,
+      nl: `Hoi ${firstName}! 👋\n\nVoor je dienst van vandaag:\n→ ${t}\n\nAls je vragen hebt, spreek me gerust aan. Goede dag! 🙌`,
+      uk: `Привіт, ${firstName}! 👋\n\nТвоє завдання на сьогоднішню зміну:\n→ ${t}\n\nЯкщо виникнуть питання — звертайся одразу. Гарного дня! 🙌`,
+      ru: `Привет, ${firstName}! 👋\n\nТвоя задача на сегодняшнюю смену:\n→ ${t}\n\nЕсли возникнут вопросы — обращайся сразу. Хорошего дня! 🙌`,
+    }[lang] || `Hi ${firstName}! 👋\n\nFor today: ${t}\n\nHave a great shift! 🙌`
+  );
+}
+
+// AI: team update — refines/translates user's raw context into polished message
+async function generateTeamUpdateMessage(context, lang, langInstr, ctxString) {
+  const teamData = staffMsgState.teamData;
+  const hasCtx = context.trim().length > 0;
+  const sys = `You are a professional workplace communication assistant for the ZARA Utrecht inbound logistics team. ${langInstr} Output only the message text — no labels, no subject line.`;
+  const user = hasCtx
+    ? `Rewrite the following raw message context as a polished, professional team update for today's shift. Keep the core content and intent, make it motivating and clear.${ctxString}\n\nRaw context from manager:\n"${context}"\n\nOutput a ready-to-send message (80–130 words, plain text, no "Subject:").`
+    : `Write a motivating team update message for today's shift.${ctxString}\n- 2–3 concrete focus areas\n- 80–120 words, plain text\n- Do NOT start with 'Subject:'`;
+  try {
+    const full = await streamChat(sys, user);
+    if (full) return { text: full, source: "ai" };
+  } catch (_) {}
+  const text = hasCtx
+    ? generateTeamUpdateWithContext(lang, context, teamData)
+    : generateTemplateMsg("team-update", lang, teamData, null);
+  return { text, source: "template" };
+}
+
+// AI: batch DM generation — returns [{name, message}] JSON or null
+async function generateDMMessages(assignments, lang, langInstr, ctxString) {
+  const sys = `You are a professional workplace communication assistant for the ZARA Utrecht inbound logistics team. ${langInstr} Output ONLY a valid JSON array — no markdown, no commentary.`;
+  const list = assignments
+    .map((a) => `- ${a.firstName} (${a.role}): ${a.task || "general motivational message"}`)
+    .join("\n");
+  const user = `Generate individual professional direct messages for each staff member below. Each message should address them by first name and include their specific task. Keep each message concise (60–90 words) and motivating.${ctxString}\n\nAssignments:\n${list}\n\nReturn a JSON array: [{"name":"firstName","message":"the message text"}]`;
+  try {
+    const full = await streamChat(sys, user);
+    if (full) {
+      const m = full.match(/\[[\s\S]*\]/);
+      if (m) {
+        const parsed = JSON.parse(m[0]);
+        if (Array.isArray(parsed)) return { results: parsed, source: "ai" };
+      }
+    }
+  } catch (_) {}
+  return { results: null, source: "template" };
+}
+
+// Main orchestrator — textarea-based: Team Update context OR name:task DM assignments
+async function generateStaffMessage() {
+  const activeBtn = document.querySelector(".staff-msg-type.active");
+  const type = activeBtn?.dataset.type || "team-update";
+  const lang = staffMsgState.lang || "en";
+  const langLabel = MSG_LANGS.find((l) => l.code === lang)?.label || "English";
+  const langInstr = LANG_INSTRUCTIONS[lang] || LANG_INSTRUCTIONS.en;
+  const ctxString = buildTeamContext();
+  const teamData = staffMsgState.teamData;
+
+  const resultBox = el("staffMsgResult");
+  if (!resultBox) return;
+  const genBtn = el("staffGenBtn");
+
+  // ── Team Update ──────────────────────────────────────────────────────────
+  if (type === "team-update") {
+    const context = (el("teamContextInput")?.value || "").trim();
+    resultBox.innerHTML = `<div class="staff-msg-output"><span class="loading-txt">✦ Generating in ${langLabel}…</span></div>`;
+    if (genBtn) genBtn.disabled = true;
+    try {
+      const { text, source } = await generateTeamUpdateMessage(context, lang, langInstr, ctxString);
+      resultBox.innerHTML = "";
+      const outputEl = document.createElement("div");
+      outputEl.className = "staff-msg-output";
+      outputEl.textContent = text;
+      resultBox.appendChild(outputEl);
+      resultBox.appendChild(makeCopyRegenRow(text));
+      appendSourceBadge(resultBox, source);
+      addAudit("💬", `Team Update [${lang.toUpperCase()}]`);
+      fetchRouterStatus();
+    } finally {
+      if (genBtn) genBtn.disabled = false;
+    }
+    return;
+  }
+
+  // ── Direct Messages ───────────────────────────────────────────────────────
+  const rawText = (el("staffTaskInput")?.value || "").trim();
+  if (!rawText) {
+    toast("⚠️ Enter task assignments — name: task, one per line");
+    el("staffTaskInput")?.focus();
+    return;
+  }
+  const employees = teamData?.employees || [];
+  const assignments = parseTaskAssignments(rawText, employees);
+  if (!assignments.length) {
+    toast("⚠️ No assignments found — use 'Name: task' format");
+    return;
+  }
+
+  const n = assignments.length;
+  resultBox.innerHTML = `<div class="staff-msg-output"><span class="loading-txt">✦ Generating ${n} message${n > 1 ? "s" : ""} in ${langLabel}…</span></div>`;
+  if (genBtn) genBtn.disabled = true;
+
+  try {
+    const { results, source } = await generateDMMessages(assignments, lang, langInstr, ctxString);
+    resultBox.innerHTML = "";
+    let anyTemplate = source === "template";
+
+    for (const a of assignments) {
+      // Try to match AI result by first name (case-insensitive)
+      const aiMsg = results?.find(
+        (r) => r.name?.toLowerCase() === a.firstName.toLowerCase(),
+      )?.message;
+      const text = aiMsg || generateTaskTemplateDM(lang, a.firstName, a.role, a.task);
+      if (!aiMsg) anyTemplate = true;
+
+      const section = document.createElement("div");
+      section.className = "staff-msg-section";
+
+      const personHdr = document.createElement("div");
+      personHdr.className = "staff-msg-person";
+      personHdr.textContent = a.employee
+        ? `${a.employee.name}${a.role ? " · " + a.role : ""}`
+        : `${a.rawName} · unmatched`;
+
+      const outputEl = document.createElement("div");
+      outputEl.className = "staff-msg-output";
+      outputEl.textContent = text;
+
+      section.append(personHdr, outputEl, makeCopyRegenRow(text, generateStaffMessage));
+      resultBox.appendChild(section);
+    }
+
+    appendSourceBadge(resultBox, anyTemplate ? "template" : "ai");
+    addAudit(
+      "💬",
+      `DM [${lang.toUpperCase()}] → ${assignments.map((a) => a.firstName).join(", ")}`,
+    );
+    fetchRouterStatus();
+  } finally {
+    if (genBtn) genBtn.disabled = false;
+  }
+}
+
+// Build the copy + regenerate action row
+function makeCopyRegenRow(text, onRegen) {
+  const row = document.createElement("div");
+  row.className = "staff-msg-copy-row";
+
+  const regenBtn = document.createElement("button");
+  regenBtn.className = "btn btn-g btn-sm";
+  regenBtn.textContent = "↺";
+  regenBtn.title = "Regenerate";
+  regenBtn.addEventListener("click", onRegen || generateStaffMessage);
+
+  const copyBtn = document.createElement("button");
+  copyBtn.className = "btn btn-g btn-sm";
+  copyBtn.textContent = "📋 Copy";
+  copyBtn.addEventListener("click", () => {
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      toast("✅ Copied!");
+    };
+    navigator.clipboard
+      ?.writeText(text)
+      .then(() => toast("✅ Copied!"))
+      .catch(fallback);
+  });
+
+  row.append(regenBtn, copyBtn);
+  return row;
+}
+
+// Append a subtle source badge to the result container
+function appendSourceBadge(container, source) {
+  const badge = document.createElement("div");
+  badge.className = `staff-ai-badge${source === "ai" ? " ai" : ""}`;
+  badge.textContent =
+    source === "ai" ? "🤖 AI Generated" : "📝 Template — configure AI for more variety";
+  container.appendChild(badge);
 }
 
 async function renderWork() {
-  wireZaraSections();
-
-  const teamBox = el("workTeam");
+  wireWork();
   try {
     const data = await apiFetch("/api/widgets/team");
-    const badge = data.demo
-      ? '<span class="badge b-demo">demo</span>'
-      : '<span class="badge b-live">live</span>';
+    const absences = data.demo ? [] : data.todayAbsences || [];
+
+    // ── Stat chips ──
+    const valTeam = el("wValTeam");
+    const valDispo = el("wValDispo");
+    const valAbs = el("wValAbs");
 
     if (data.demo) {
-      teamBox.innerHTML = `<div class="card-head"><span class="card-title">Équipe Utrecht</span>${badge}</div>
-        <span class="loading-txt">${esc(data.note || "Données indisponibles.")}</span>`;
+      if (valTeam) valTeam.textContent = "—";
+      if (valDispo) valDispo.textContent = "—";
+      if (valAbs) valAbs.textContent = "—";
     } else {
-      const absences = data.todayAbsences || [];
-      const absHTML = absences.length
-        ? absences
-            .map(
-              (a) =>
-                `<div class="list-row">
-              <span>${esc(a.name)} <span style="color:var(--txt3);font-size:11px">(${esc(a.role || "")})</span></span>
-              <span>${esc(a.detail)}</span>
-            </div>`,
-            )
-            .join("")
-        : `<div class="list-row"><span>Équipe complète aujourd'hui</span><span style="color:var(--ok)">✓</span></div>`;
+      if (valTeam) valTeam.textContent = data.teamSize ?? "—";
+      if (valDispo)
+        valDispo.textContent =
+          data.weeklyAveragePercent != null ? data.weeklyAveragePercent + "%" : "—";
+      if (valAbs) valAbs.textContent = absences.length;
 
-      teamBox.innerHTML = `
-        <div class="card-head"><span class="card-title">Équipe — ${esc(data.todayName || "")}</span>${badge}</div>
-        <div class="sg">
-          <div class="sc"><div class="sv">${data.teamSize ?? "—"}</div><div class="sl">Effectif</div></div>
-          <div class="sc"><div class="sv">${data.weeklyAveragePercent != null ? data.weeklyAveragePercent + "%" : "—"}</div><div class="sl">Dispo. moy.</div></div>
-        </div>
-        <div class="sh" style="margin-top:0">Absences — ${esc(data.todayName || "")}</div>
-        ${absHTML}
-        ${data.sheetUrl ? `<div class="loading-txt" style="margin-top:8px"><a href="${data.sheetUrl}" target="_blank" rel="noopener" style="color:var(--ios)">Ouvrir Google Sheets ↗</a></div>` : ""}`;
+      // Orange accent when absences exist
+      el("wStatAbs")?.classList.toggle("has-abs", absences.length > 0);
+    }
+
+    // ── Absence panel content ──
+    const panel = el("workAbsPanel");
+    if (panel) {
+      if (data.demo) {
+        panel.innerHTML = `<div class="work-abs-row"><span class="work-abs-name" style="color:var(--txt3)">Données indisponibles</span></div>`;
+      } else if (absences.length === 0) {
+        panel.innerHTML = `<div class="work-abs-row"><span class="work-abs-name">Équipe complète</span><span class="work-abs-detail" style="color:var(--ok)">✓ Aucune absence</span></div>`;
+      } else {
+        panel.innerHTML = absences
+          .map(
+            (a) => `<div class="work-abs-row">
+              <span class="work-abs-name">${esc(a.name)}<span class="work-abs-detail"> (${esc(a.role || "")})</span></span>
+              <span class="work-abs-detail">${esc(a.detail)}</span>
+            </div>`,
+          )
+          .join("");
+      }
     }
   } catch (_) {
-    teamBox.innerHTML = `<div class="alert a-d"><span class="ai">⚠️</span><span>Données équipe inaccessibles.</span></div>`;
+    // Soft-fail: show error state in chips
+    ["wValTeam", "wValDispo", "wValAbs"].forEach((id) => {
+      const e = el(id);
+      if (e) e.textContent = "⚠";
+    });
   }
 }
 
 // ══ DAILY LIFE ════════════════════════════════════════════════════════════
 
 async function renderLife() {
-  // NS Trains
   try {
     const data = await apiFetch("/api/widgets/ns");
     if (data.demo) {
@@ -984,7 +1868,6 @@ async function renderLife() {
       `<div class="alert a-d"><span class="ai">⚠️</span><span>NS inaccessible: ${esc(e.message)}</span></div>`;
   }
 
-  // Weather
   try {
     const data = await apiFetch("/api/widgets/weather");
     renderWeather(data);
@@ -1084,7 +1967,29 @@ function renderWeather(data) {
 
 // ══ AUTOMATION ════════════════════════════════════════════════════════════
 
-function renderAuto() {
+// ══ OPENCLAW AGENTS ══════════════════════════════════════════════════════════
+
+const agentState = {
+  agents: [],
+  skills: [],
+  selected: null,
+  running: false,
+  ocVersion: "",
+};
+
+const CAT_ORDER_AUTO = ["qa", "release", "security", "dev", "data", "infra", "channels", "other"];
+const CAT_META_AUTO = {
+  qa: { label: "QA & Tests", icon: "🧪" },
+  release: { label: "Release / CI", icon: "🚀" },
+  security: { label: "Sécurité", icon: "🔒" },
+  dev: { label: "Dev & Review", icon: "💻" },
+  data: { label: "Data / Crawl", icon: "📊" },
+  infra: { label: "Infrastructure", icon: "⚙️" },
+  channels: { label: "Channels", icon: "💬" },
+  other: { label: "Autres", icon: "✦" },
+};
+
+async function renderAuto() {
   const nsKey = NXR.settings["ns_key"] || NXR.settings.ns;
   el("autoJobs").innerHTML = `
     <div class="card">
@@ -1094,6 +1999,203 @@ function renderAuto() {
       <div class="list-row"><span>🚉 Trains NS</span><span class="badge ${nsKey ? "b-ok" : "b-off"}">${nsKey ? "60s" : "NS key requis"}</span></div>
     </div>`;
   renderAuditLog();
+
+  if (!agentState.agents.length) {
+    el("agentStatBar").innerHTML = '<span class="loading-txt">⏳ Scan OpenClaw…</span>';
+    try {
+      const data = await apiFetch("/api/agents/list");
+      agentState.agents = data.agents || [];
+      agentState.skills = data.skills || [];
+      agentState.ocVersion = data.ocVersion || "";
+    } catch (_) {
+      el("agentStatBar").innerHTML = '<span class="loading-txt">⚠️ OpenClaw non disponible</span>';
+      return;
+    }
+  }
+
+  renderAgentStatBar();
+  renderAgentGrid(el("agentSearch")?.value || "");
+  renderSkillsWrap();
+
+  const searchInp = el("agentSearch");
+  if (searchInp && !searchInp.dataset.wired) {
+    searchInp.dataset.wired = "1";
+    searchInp.addEventListener("input", () => renderAgentGrid(searchInp.value));
+  }
+  const backBtn = el("agentBackBtn");
+  if (backBtn && !backBtn.dataset.wired) {
+    backBtn.dataset.wired = "1";
+    backBtn.addEventListener("click", closeAgentRun);
+  }
+  const runBtn = el("agentRunBtn");
+  if (runBtn && !runBtn.dataset.wired) {
+    runBtn.dataset.wired = "1";
+    runBtn.addEventListener("click", executeAgent);
+  }
+  el("refreshAuto")?.addEventListener &&
+    (el("refreshAuto").onclick = () => {
+      agentState.agents = [];
+      renderAuto();
+    });
+}
+
+function renderAgentStatBar() {
+  const n = agentState.agents.length;
+  const s = agentState.skills.length;
+  const v = agentState.ocVersion;
+  el("agentStatBar").innerHTML = `
+    <div class="agent-stat-pill">Agents <span>${n}</span></div>
+    <div class="agent-stat-pill">Skills <span>${s}</span></div>
+    ${v ? `<div class="agent-stat-pill">v<span>${esc(v)}</span></div>` : ""}
+    <div class="agent-stat-pill">LLM <span style="color:var(--ok)">CASCADE</span></div>`;
+  if (el("autoSubtitle"))
+    el("autoSubtitle").textContent = `OpenClaw v${v || "?"} · ${n} agents · ${s} skills`;
+}
+
+function renderAgentGrid(query = "") {
+  const grid = el("agentGrid");
+  if (!grid) return;
+  const q = query.toLowerCase().trim();
+  const byCategory = {};
+  for (const a of agentState.agents) {
+    const cat = a.cat || "other";
+    if (!byCategory[cat]) byCategory[cat] = [];
+    const match =
+      !q ||
+      a.name.toLowerCase().includes(q) ||
+      a.id.toLowerCase().includes(q) ||
+      (a.description || "").toLowerCase().includes(q);
+    if (match) byCategory[cat].push(a);
+  }
+  const totalVisible = Object.values(byCategory).reduce((s, arr) => s + arr.length, 0);
+  if (!totalVisible) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-txt">Aucun agent pour "${esc(q)}"</div></div>`;
+    return;
+  }
+  grid.innerHTML = CAT_ORDER_AUTO.filter((cat) => byCategory[cat]?.length)
+    .map((cat) => {
+      const meta = CAT_META_AUTO[cat];
+      return `<div class="agent-cat-section">
+      <div class="agent-cat-label">${meta.icon} ${esc(meta.label)} <span style="color:var(--txt3);font-weight:400;font-size:10px">(${byCategory[cat].length})</span></div>
+      <div class="agent-cards">
+        ${byCategory[cat]
+          .map(
+            (a) => `
+          <div class="agent-card" data-agent-id="${esc(a.id)}">
+            <div class="agent-card-name">${esc(a.name)}</div>
+            ${a.description ? `<div class="agent-card-desc">${esc(a.description)}</div>` : ""}
+          </div>`,
+          )
+          .join("")}
+      </div>
+    </div>`;
+    })
+    .join("");
+  grid.querySelectorAll(".agent-card[data-agent-id]").forEach((card) => {
+    card.addEventListener("click", () => {
+      const a = agentState.agents.find((x) => x.id === card.dataset.agentId);
+      if (a) openAgentRun(a);
+    });
+  });
+}
+
+function renderSkillsWrap() {
+  const wrap = el("skillsWrap");
+  if (!wrap) return;
+  if (el("skillsCountBadge")) el("skillsCountBadge").textContent = agentState.skills.length;
+  wrap.innerHTML = agentState.skills
+    .map((s) => `<span class="skill-chip">${esc(s.name)}</span>`)
+    .join("");
+}
+
+function openAgentRun(agent) {
+  agentState.selected = agent;
+  el("agentRunPanel").hidden = false;
+  el("agentListPanel").hidden = true;
+  el("agentExecMeta").innerHTML = `
+    <div class="agent-exec-meta-name">${esc(agent.name)}</div>
+    ${agent.description ? `<div class="agent-exec-meta-desc">${esc(agent.description)}</div>` : ""}
+    ${agent.defaultPrompt ? `<div class="agent-exec-meta-prompt">Default: ${esc(agent.defaultPrompt)}</div>` : ""}`;
+  const log = el("agentExecLog");
+  log.hidden = true;
+  log.textContent = "";
+  el("agentRunInput").value = "";
+  el("agentRunInput").focus();
+}
+
+function closeAgentRun() {
+  el("agentRunPanel").hidden = true;
+  el("agentListPanel").hidden = false;
+  agentState.selected = null;
+}
+
+async function executeAgent() {
+  const agent = agentState.selected;
+  if (!agent || agentState.running) return;
+  const userInput = (el("agentRunInput")?.value || "").trim();
+  const runBtn = el("agentRunBtn");
+  const log = el("agentExecLog");
+  agentState.running = true;
+  if (runBtn) {
+    runBtn.disabled = true;
+    runBtn.textContent = "⏳ Exécution…";
+  }
+  log.hidden = false;
+  log.textContent = "";
+  log.classList.add("agent-exec-running");
+  try {
+    const resp = await fetch("/api/agents/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        agentId: agent.id,
+        agentName: agent.name,
+        defaultPrompt: agent.defaultPrompt,
+        userInput,
+        lang: "fr",
+      }),
+    });
+    if (!resp.ok || !resp.body) {
+      log.textContent = "⚠️ Erreur lors de l'exécution de l'agent.";
+      return;
+    }
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "",
+      full = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop();
+      for (const line of lines) {
+        const tr = line.trim();
+        if (!tr.startsWith("data:")) continue;
+        const pay = tr.slice(5).trim();
+        if (pay === "[DONE]") continue;
+        try {
+          const delta = JSON.parse(pay)?.choices?.[0]?.delta?.content;
+          if (delta) {
+            full += delta;
+            log.textContent = full;
+            log.scrollTop = log.scrollHeight;
+          }
+        } catch (_) {}
+      }
+    }
+    addAudit("🤖", `Agent [${agent.id}]${userInput ? ` — ${userInput.slice(0, 50)}` : ""}`);
+    fetchRouterStatus();
+  } catch (e) {
+    log.textContent = `⚠️ ${e.message}`;
+  } finally {
+    agentState.running = false;
+    log.classList.remove("agent-exec-running");
+    if (runBtn) {
+      runBtn.disabled = false;
+      runBtn.textContent = "▶ Exécuter via LLM Cascade";
+    }
+  }
 }
 
 function renderAuditLog() {
@@ -1120,14 +2222,12 @@ function renderAuditLog() {
 // ══ SETTINGS ═════════════════════════════════════════════════════════════
 
 function renderSettings() {
-  // Local token placeholders
   if (NXR.settings["ns_key"] && el("tkNS")) el("tkNS").placeholder = "•••••••• (sauvegardé)";
   if (NXR.settings["telegram_key"] && el("tkTelegram"))
     el("tkTelegram").placeholder = "•••••••• (sauvegardé)";
   if (NXR.settings["litellm_url"] && el("tkLiteLLM"))
     el("tkLiteLLM").value = NXR.settings["litellm_url"];
 
-  // Account links — restore saved URLs
   const acctMap = {
     tgram1_url: "tkTgram1",
     tgram2_url: "tkTgram2",
@@ -1141,14 +2241,12 @@ function renderSettings() {
     if (inp && NXR.settings[settKey]) inp.value = NXR.settings[settKey];
   });
 
-  // Load free AI providers status
   renderProviders();
 }
 
-// Generic token-save handler (handles both password tokens AND URL account links)
+// Generic token-save handler
 document.querySelectorAll(".token-save").forEach((btn) => {
   btn.addEventListener("click", () => {
-    // Map data-key → input element id
     const keyMap = {
       ns: "tkNS",
       telegram: "tkTelegram",
@@ -1165,7 +2263,6 @@ document.querySelectorAll(".token-save").forEach((btn) => {
     const val = inputEl.value.trim();
     if (!val) return;
 
-    // For URL-type keys store the value as-is; for token keys append "_key"
     const urlKeys = [
       "litellm_url",
       "tgram1_url",
@@ -1180,7 +2277,6 @@ document.querySelectorAll(".token-save").forEach((btn) => {
     NXR.settings[storeKey] = val;
     localStorage.setItem("nxr_settings", JSON.stringify(NXR.settings));
 
-    // For non-URL fields, mask the input after save
     if (!urlKeys.includes(btn.dataset.key)) {
       inputEl.value = "";
       inputEl.placeholder = "•••••••• (sauvegardé)";
@@ -1226,8 +2322,11 @@ el("exportMemBtn")?.addEventListener("click", () => {
 setInterval(() => {
   fetchRouterStatus();
   const activeTab = document.querySelector(".tab.active");
-  if (!activeTab) return;
-  const pid = activeTab.dataset.page;
+  const activeSidebarItem = document.querySelector(".snav-item.active");
+  const pid =
+    (activeTab && !activeTab.classList.contains("tab-more") ? activeTab.dataset.page : null) ||
+    activeSidebarItem?.dataset.page;
+  if (!pid) return;
   if (["page-life", "page-intel", "page-fin", "page-biz"].includes(pid)) {
     onPageEnter(pid);
   } else if (pid === "page-cmd") {
@@ -1238,12 +2337,11 @@ setInterval(() => {
 // ══ INIT ══════════════════════════════════════════════════════════════════
 
 (function init() {
-  // Restore last active tab, default to Command Center
   const lastTab = localStorage.getItem("nxr_tab") || "page-cmd";
   showPage(lastTab);
   fetchRouterStatus();
   renderSettings();
-  addAudit("🚀", "NEXORA Hub démarré");
+  addAudit("🚀", "NEXORA v2 démarré");
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () =>

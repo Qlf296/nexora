@@ -31,8 +31,32 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "public");
 
+// ── Zero-dependency .env loader (runs before anything reads process.env) ──────
+// Reads ./nexora-hub/.env relative to server.js so env vars are available
+// whether the server is started directly or via start.sh / Docker.
+try {
+  const envPath = path.join(__dirname, ".env");
+  const lines = fs.readFileSync(envPath, "utf8").split("\n");
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eqIdx = line.indexOf("=");
+    if (eqIdx < 1) continue;
+    const key = line.slice(0, eqIdx).trim();
+    // Strip optional surrounding quotes from value
+    let val = line.slice(eqIdx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    // Don't override variables already set in the real environment
+    if (process.env[key] === undefined) process.env[key] = val;
+  }
+} catch (_) {
+  /* .env optional — real env vars still work */
+}
+
 const PORT = Number(process.env.PORT || 3001);
-const LITELLM_BASE_URL = process.env.LITELLM_BASE_URL || "http://host.docker.internal:31140";
+const LITELLM_BASE_URL = process.env.LITELLM_BASE_URL || "http://localhost:31140";
 const LITELLM_MASTER_KEY = process.env.LITELLM_MASTER_KEY || "sk-nexora-local-1234";
 
 // ---------------------------------------------------------------------------
@@ -814,6 +838,199 @@ function handleProvidersWidget(req, res) {
 }
 
 // ---------------------------------------------------------------------------
+// OpenClaw Agents Integration
+// ---------------------------------------------------------------------------
+// OpenClaw lives one level up from nexora-hub (sibling of this file's parent)
+const OPENCLAW_DIR = path.join(__dirname, "..");
+const OC_AGENTS_DIR = path.join(OPENCLAW_DIR, ".agents", "skills");
+const OC_SKILLS_DIR = path.join(OPENCLAW_DIR, "skills");
+
+// Minimal YAML scalar extractor (zero deps)
+function yamlStr(text, key) {
+  const m = text.match(new RegExp(`(?:^|\\n)\\s*${key}:\\s*["']?([^"'\\n\\r]+)["']?`));
+  return m ? m[1].trim() : "";
+}
+
+// Agent category heuristics
+const AGENT_CATS = {
+  qa: [
+    "auto-qa",
+    "control-ui-e2e",
+    "openclaw-testing",
+    "openclaw-qa-testing",
+    "openclaw-test-performance",
+    "openclaw-test-heap-leaks",
+    "verify-release",
+  ],
+  release: [
+    "release-openclaw-maintainer",
+    "release-openclaw-ci",
+    "release-openclaw-mac",
+    "release-openclaw-announcement",
+    "openclaw-changelog-update",
+    "openclaw-live-updater",
+  ],
+  security: [
+    "openclaw-secret-scanning-maintainer",
+    "openclaw-ghsa-maintainer",
+    "security-triage",
+    "autoreview",
+  ],
+  data: [
+    "gitcrawl",
+    "discrawl",
+    "slacrawl",
+    "graincrawl",
+    "notcrawl",
+    "deslop",
+    "tag-duplicate-prs-issues",
+  ],
+  infra: [
+    "crabbox",
+    "clawdtributor",
+    "clawsweeper",
+    "openclaw-ci-limits",
+    "openclaw-parallels-smoke",
+    "update-team-server",
+  ],
+  dev: [
+    "openclaw-pr-maintainer",
+    "openclaw-debugging",
+    "openclaw-repair-sweep",
+    "technical-documentation",
+    "channel-message-flows",
+    "proof-video",
+  ],
+  channels: [
+    "discord-clawd",
+    "discord-e2e",
+    "discord-user-post",
+    "slack-e2e",
+    "telegram-e2e-userbot",
+    "parallels-discord-roundtrip",
+  ],
+};
+
+function agentCategory(id) {
+  for (const [cat, ids] of Object.entries(AGENT_CATS)) {
+    if (ids.includes(id)) return cat;
+  }
+  return "other";
+}
+
+const CAT_META = {
+  qa: { label: "QA & Tests", icon: "🧪" },
+  release: { label: "Release / CI", icon: "🚀" },
+  security: { label: "Sécurité", icon: "🔒" },
+  data: { label: "Data / Crawl", icon: "📊" },
+  infra: { label: "Infrastructure", icon: "⚙️" },
+  dev: { label: "Dev / Review", icon: "💻" },
+  channels: { label: "Channels", icon: "💬" },
+  other: { label: "Autres", icon: "✦" },
+};
+
+// Scan .agents/skills/*/agents/openai.yaml
+async function scanOcAgents() {
+  const agents = [];
+  try {
+    const dirs = fs
+      .readdirSync(OC_AGENTS_DIR, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name);
+    for (const dir of dirs) {
+      let name = dir.replace(/-/g, " ");
+      let description = "";
+      let defaultPrompt = "";
+      try {
+        const yaml = fs.readFileSync(
+          path.join(OC_AGENTS_DIR, dir, "agents", "openai.yaml"),
+          "utf8",
+        );
+        name = yamlStr(yaml, "display_name") || name;
+        description = yamlStr(yaml, "short_description");
+        defaultPrompt = yamlStr(yaml, "default_prompt");
+      } catch (_) {}
+      const cat = agentCategory(dir);
+      agents.push({ id: dir, name, description, defaultPrompt, cat, catMeta: CAT_META[cat] });
+    }
+  } catch (_) {}
+  return agents.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Scan skills/ directory
+function scanOcSkills() {
+  try {
+    return fs
+      .readdirSync(OC_SKILLS_DIR, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => ({ id: d.name, name: d.name.replace(/-/g, " ") }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch (_) {
+    return [];
+  }
+}
+
+async function handleAgentsList(req, res) {
+  const [agents, skills] = await Promise.all([scanOcAgents(), Promise.resolve(scanOcSkills())]);
+  sendJSON(res, 200, {
+    agents,
+    skills,
+    agentsCount: agents.length,
+    skillsCount: skills.length,
+    ocVersion: (() => {
+      try {
+        return JSON.parse(fs.readFileSync(path.join(OPENCLAW_DIR, "package.json"), "utf8")).version;
+      } catch (_) {
+        return "unknown";
+      }
+    })(),
+  });
+}
+
+async function handleAgentsRun(req, res) {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const { agentId, agentName, defaultPrompt, userInput, lang } = JSON.parse(body);
+
+  const system = [
+    `You are ${agentName || agentId}, an autonomous OpenClaw agent running inside the NEXORA Command Center.`,
+    defaultPrompt ? `Your default task: ${defaultPrompt}` : "",
+    "Execute the requested task professionally. Report your analysis, actions, and results clearly.",
+    lang === "fr" ? "Réponds en français." : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const userMsg =
+    userInput?.trim() || defaultPrompt || `Execute your default task as ${agentName || agentId}.`;
+
+  // Proxy through Nexora's existing /api/chat SSE pipeline
+  // We reconstruct a fake IncomingMessage-compatible body
+  const fakeReq = Object.assign(Object.create(req), {
+    method: "POST",
+    _body: JSON.stringify({
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: userMsg },
+      ],
+      tier: "auto",
+    }),
+    [Symbol.asyncIterator]() {
+      let sent = false;
+      return {
+        next: async () => {
+          if (sent) return { done: true };
+          sent = true;
+          return { value: Buffer.from(this._body), done: false };
+        },
+      };
+    },
+  });
+
+  return handleChat(fakeReq, res);
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 const server = http.createServer(async (req, res) => {
@@ -852,6 +1069,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/api/widgets/weather") {
       return await handleWeatherWidget(req, res);
+    }
+
+    // ── OpenClaw Agents API ─────────────────────────────────────────────────
+    if (url.pathname === "/api/agents/list") {
+      return await handleAgentsList(req, res);
+    }
+    if (url.pathname === "/api/agents/run" && req.method === "POST") {
+      return await handleAgentsRun(req, res);
     }
 
     return serveStatic(req, res);

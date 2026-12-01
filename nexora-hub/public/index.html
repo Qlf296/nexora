@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0b12">
+<meta name="theme-color" content="#090912">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NEXORA">
+<meta name="description" content="NEXORA — Premium AI Command Center">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <title>NEXORA — AI Command Center</title>
@@ -14,10 +15,13 @@
 </head>
 <body>
 
-<!-- ══ TOP NAV ══ -->
+<!-- ══ MOBILE TOPBAR ══ -->
 <nav class="nav">
   <div class="nav-l">
-    <span class="brand-dot"></span>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+    <span class="brand-dot pulse"></span>
     <div>
       <div class="nav-title">NEXORA</div>
       <div class="nav-sub">AI Command Center</div>
@@ -32,24 +36,87 @@
   </div>
 </nav>
 
+<!-- ══ SIDEBAR OVERLAY ══ -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="sidebar" id="sidebar">
+
+  <div class="sidebar-brand">
+    <span class="brand-dot pulse"></span>
+    <div>
+      <div class="sidebar-name">NEXORA</div>
+      <div class="sidebar-sub">AI Command Center</div>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="snav-section">Workspace</div>
+    <div class="snav-item active" data-page="page-cmd">
+      <span class="snav-ic">⌂</span>Command Center
+    </div>
+    <div class="snav-item" data-page="page-chat">
+      <span class="snav-ic">✦</span>AI Chat
+    </div>
+    <div class="snav-item" data-page="page-work">
+      <span class="snav-ic">🏢</span>Work — ZARA
+    </div>
+
+    <div class="snav-section">Life</div>
+    <div class="snav-item" data-page="page-life">
+      <span class="snav-ic">🚉</span>Vie Quotidienne
+    </div>
+    <div class="snav-item" data-page="page-fin">
+      <span class="snav-ic">💰</span>Finance
+    </div>
+    <div class="snav-item" data-page="page-intel">
+      <span class="snav-ic">🌍</span>Intelligence
+    </div>
+
+    <div class="snav-section">Network</div>
+    <div class="snav-item" data-page="page-inbox">
+      <span class="snav-ic">📬</span>Communications
+    </div>
+    <div class="snav-item" data-page="page-biz">
+      <span class="snav-ic">📈</span>Business &amp; Growth
+    </div>
+
+    <div class="snav-section">System</div>
+    <div class="snav-item" data-page="page-auto">
+      <span class="snav-ic">⚙️</span>Automation
+    </div>
+    <div class="snav-item" data-page="page-mem">
+      <span class="snav-ic">🧠</span>Mémoire &amp; Config
+    </div>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-theme-row">
+      <button class="sidebar-theme-btn" id="themeLight">☀️ Clair</button>
+      <button class="sidebar-theme-btn" id="themeDark">🌙 Sombre</button>
+    </div>
+    <div class="router-pill sidebar-status">
+      <span class="dot dot-off" id="sidebarDot"></span>
+      <span id="sidebarRouterLabel" style="font-size:11px">AI Router</span>
+    </div>
+    <div class="nav-version">NEXORA v2 · 2026</div>
+  </div>
+
+</aside>
+
 <!-- ══ PAGES ══ -->
 <main class="main">
 
   <!-- ── 1. Command Center ── -->
   <div class="page active" id="page-cmd">
-    <div class="page-toolbar">
-      <div>
-        <div class="page-title" id="cmdGreeting">Bonjour, Halim</div>
-        <div class="page-sub" id="cmdDate"></div>
+    <div class="cmd-hero">
+      <div class="cmd-greeting" id="cmdGreeting">Bonjour, Halim</div>
+      <div class="cmd-date" id="cmdDate"></div>
+      <div class="sg sg3" id="cmdStats">
+        <div class="sc"><div class="sv" id="cmStatReqs">—</div><div class="sl">Requêtes</div></div>
+        <div class="sc"><div class="sv" id="cmStatCost">—</div><div class="sl">Coût est.</div></div>
+        <div class="sc"><div class="sv" id="cmStatModel">—</div><div class="sl">Modèle</div></div>
       </div>
-      <button class="refresh-btn" id="refreshCmd">↺ Rafraîchir</button>
-    </div>
-
-    <div class="sh">Statut système</div>
-    <div class="sg sg3" id="cmdStats">
-      <div class="sc"><div class="sv" id="cmStatReqs">—</div><div class="sl">Requêtes</div></div>
-      <div class="sc"><div class="sv" id="cmStatCost">—</div><div class="sl">Coût est.</div></div>
-      <div class="sc"><div class="sv" id="cmStatModel">—</div><div class="sl">Modèle</div></div>
     </div>
 
     <div class="sh">Prochain train Arnhem → Utrecht</div>
@@ -70,7 +137,7 @@
       <span class="lang-pill active" data-lang="ar">🇩🇿 Darija</span>
       <span class="lang-pill active" data-lang="uk">🇺🇦 UK</span>
       <span class="lang-pill active" data-lang="ru">🇷🇺 RU</span>
-      <span class="router-pill" style="margin-left:auto;padding:4px 9px">
+      <span class="router-pill" style="margin-left:auto;padding:5px 10px">
         <span class="dot dot-off" id="chatDot"></span>
         <span id="chatModel" style="font-size:11px">—</span>
       </span>
@@ -102,19 +169,19 @@
   <!-- ── 3. Communications / Inbox ── -->
   <div class="page" id="page-inbox">
     <div class="page-toolbar">
-      <div class="page-title">Communications</div>
+      <div>
+        <div class="page-title">Communications</div>
+        <div class="page-sub">Messagerie &amp; Réseaux sociaux</div>
+      </div>
       <button class="refresh-btn" id="refreshInbox">↺</button>
     </div>
 
-    <!-- Direct-launch messaging pads -->
     <div class="sh">Messagerie — Accès direct</div>
     <div id="inboxLaunchPads"></div>
 
-    <!-- Social networks -->
     <div class="sh">Réseaux sociaux</div>
     <div id="inboxSocials"></div>
 
-    <!-- Approval workflow -->
     <div class="sh">Workflow d'approbation</div>
     <div id="inboxApprovalSettings"></div>
 
@@ -130,11 +197,16 @@
   <!-- ── 4. Business & Growth ── -->
   <div class="page" id="page-biz">
     <div class="page-toolbar">
-      <div class="page-title">Business &amp; Growth</div>
+      <div>
+        <div class="page-title">Business &amp; Growth</div>
+        <div class="page-sub">GitHub · Analytics · Communauté</div>
+      </div>
       <button class="refresh-btn" id="refreshBiz">↺</button>
     </div>
+
     <div class="sh">Projets GitHub</div>
     <div id="bizGithub"><span class="loading-txt">Chargement…</span></div>
+
     <div class="sh">Analytics Web</div>
     <div class="card">
       <div class="connect-card" style="margin-bottom:0">
@@ -156,6 +228,7 @@
         <span class="badge b-off">Non connecté</span>
       </div>
     </div>
+
     <div class="sh">Communauté</div>
     <div id="bizReddit"><span class="loading-txt">Chargement…</span></div>
   </div>
@@ -163,15 +236,22 @@
   <!-- ── 5. Intelligence & News ── -->
   <div class="page" id="page-intel">
     <div class="page-toolbar">
-      <div class="page-title">Intelligence</div>
+      <div>
+        <div class="page-title">Intelligence</div>
+        <div class="page-sub">Marchés · Actualités · IND</div>
+      </div>
       <button class="refresh-btn" id="refreshIntel">↺</button>
     </div>
+
     <div class="sh">Marchés financiers</div>
     <div id="intelFinance"><span class="loading-txt">Chargement…</span></div>
+
     <div class="sh">Algérie — Actualités</div>
     <div id="intelAlgeria"><span class="loading-txt">Chargement…</span></div>
+
     <div class="sh">Ukraine — Situation</div>
     <div id="intelUkraine"><span class="loading-txt">Chargement…</span></div>
+
     <div class="sh">NL Immigration — IND</div>
     <div id="intelIND">
       <div class="card">
@@ -191,13 +271,19 @@
   <!-- ── 6. Finance & Investments ── -->
   <div class="page" id="page-fin">
     <div class="page-toolbar">
-      <div class="page-title">Finance &amp; Investissements</div>
+      <div>
+        <div class="page-title">Finance</div>
+        <div class="page-sub">Portefeuille · Budget · Simulateur ETF</div>
+      </div>
       <button class="refresh-btn" id="refreshFin">↺</button>
     </div>
+
     <div class="sh">Portefeuille — Cotations live</div>
     <div class="card"><div id="finPortfolio"><span class="loading-txt">Chargement…</span></div></div>
+
     <div class="sh">Budget mensuel</div>
     <div class="card"><div id="budgetContent"></div></div>
+
     <div class="sh">Simulateur ETF (€100–300/mois)</div>
     <div class="card" id="finSimulator">
       <div class="ir">
@@ -215,6 +301,7 @@
       <button class="btn btn-p" id="simCalcBtn">Calculer</button>
       <div id="simResult" style="margin-top:12px"></div>
     </div>
+
     <div class="sh">Box 3 — Aperçu fiscal NL</div>
     <div class="card">
       <div class="stat-row"><span class="label">Seuil exonéré 2025</span><span class="value">57 684 €</span></div>
@@ -226,65 +313,59 @@
 
   <!-- ── 7. Work & Projects ── -->
   <div class="page" id="page-work">
-    <div class="page-toolbar">
-      <div class="page-title">Travail — Utrecht</div>
-      <button class="refresh-btn" id="refreshWork">↺</button>
+
+    <!-- ▸ Hero — live stats strip -->
+    <div class="work-hero">
+      <div class="work-stat-chip" id="wStatTeam">
+        <div class="work-stat-val" id="wValTeam">—</div>
+        <div class="work-stat-lbl">Team</div>
+      </div>
+      <div class="work-stat-chip" id="wStatDispo">
+        <div class="work-stat-val" id="wValDispo">—</div>
+        <div class="work-stat-lbl">Avg Dispo</div>
+      </div>
+      <div class="work-stat-chip work-stat-chip--abs" id="wStatAbs" title="Toggle absences">
+        <div class="work-stat-val" id="wValAbs">—</div>
+        <div class="work-stat-lbl">Absent</div>
+      </div>
+      <button class="refresh-btn" id="refreshWork" title="Refresh">↺</button>
+    </div>
+    <!-- Collapsible absence list (tap the Absent chip) -->
+    <div class="work-abs-panel" id="workAbsPanel" hidden></div>
+
+    <!-- ▸ Mode dock (3 items — Schedule est une pill Store, Msg est une action CTA) -->
+    <div class="work-dock">
+      <button class="work-dock-btn active" data-mode="store">⬛ Store</button>
+      <button class="work-dock-btn" data-mode="me">💶 Salary</button>
+      <button class="work-dock-btn work-dock-btn--msg" data-mode="msg" id="workMsgDockBtn">✦ Message</button>
     </div>
 
-    <!-- ─ Team availability ─ -->
-    <div class="sh">Équipe — Disponibilité</div>
-    <div class="card" id="workTeam"><span class="loading-txt">Chargement…</span></div>
-
-    <!-- ─ ZARA Hub section picker ─ -->
-    <div class="sh">ZARA Logistics Hub</div>
-    <div class="card zara-nav-card" id="zaraNavCard">
-
-      <div class="zara-space-lbl">⬛ ZARA STORE</div>
-      <div class="zara-sec-grid">
-        <button class="zara-sec-btn active" data-space="store" data-page="dashboard">📊<br>Dash</button>
-        <button class="zara-sec-btn" data-space="store" data-page="team">👥<br>Team</button>
-        <button class="zara-sec-btn" data-space="store" data-page="dayplan">🗓<br>Day Plan</button>
-        <button class="zara-sec-btn" data-space="store" data-page="skills">🎓<br>Skills</button>
-        <button class="zara-sec-btn" data-space="store" data-page="followup">📌<br>Staff</button>
-        <button class="zara-sec-btn" data-space="store" data-page="sevendays">🛡<br>7 Days</button>
-        <button class="zara-sec-btn" data-space="store" data-page="feedback">📝<br>Feedback</button>
-        <button class="zara-sec-btn" data-space="store" data-page="dreport">📋<br>Report</button>
-        <button class="zara-sec-btn" data-space="store" data-page="reminder">🔔<br>Alert</button>
-      </div>
-
-      <div class="zara-space-lbl" style="margin-top:12px">💶 MON SALAIRE</div>
-      <div class="zara-sec-grid">
-        <button class="zara-sec-btn" data-space="me" data-page="me-dash">💶<br>Salary</button>
-        <button class="zara-sec-btn" data-space="me" data-page="me-shifts">🕐<br>Shifts</button>
-        <button class="zara-sec-btn" data-space="me" data-page="me-audit">⚖<br>Audit</button>
-        <button class="zara-sec-btn" data-space="me" data-page="me-import">📥<br>Data</button>
-        <button class="zara-sec-btn" data-space="me" data-page="me-set">⚙<br>Settings</button>
-      </div>
-
-      <button class="zara-schedule-btn" id="zaraScheduleBtn" data-space="schedule" data-page="schedule">
-        📅 Schedule — Équipe
-      </button>
+    <!-- ▸ Section pills + fullscreen toggle in one row -->
+    <div class="work-nav-wrap">
+      <div class="work-nav-pills" id="workNavPills"></div>
+      <button id="toolExpandBtn" class="work-nav-expand" title="Plein écran" aria-label="Toggle fullscreen">⤢</button>
     </div>
 
-    <!-- ─ Active section iframe ─ -->
-    <div class="zara-frame-wrap" id="zaraFrameWrap">
-      <div class="zara-frame-topbar">
-        <span id="zaraFrameLabel">📊 Dash</span>
-        <a href="/tools/inditex-logistic.html" target="_blank" rel="noopener" id="toolExpandLink" class="tool-expand-btn" title="Plein écran">⤢</a>
-      </div>
+    <!-- ▸ Seamless content slot — no border, no card, ZARA HUB flows as native NEXORA content -->
+    <div class="work-iframe-slot" id="zaraFrameWrap">
       <iframe id="toolFrameInditex" class="zara-iframe" title="ZARA Logistics Hub"
               src="/tools/inditex-logistic.html" allow="clipboard-write"></iframe>
-      <iframe id="toolFrameSchedule" class="zara-iframe" title="Schedule — Équipe"
+      <iframe id="toolFrameSchedule" class="zara-iframe" title="Schedule — Team"
               data-src="/tools/schedule-team.html" style="display:none" allow="clipboard-write"></iframe>
     </div>
+
   </div>
 
   <!-- ── 8. Daily Life ── -->
   <div class="page" id="page-life">
     <div class="page-toolbar">
-      <div class="page-title">Vie Quotidienne</div>
+      <div>
+        <div class="page-title">Vie Quotidienne</div>
+        <div class="page-sub">Trains NS · Météo Arnhem</div>
+      </div>
       <button class="refresh-btn" id="refreshLife">↺</button>
     </div>
+
     <div class="sh">Trajet Arnhem → Utrecht Central</div>
     <div class="commute-card" id="lifeNS">
       <div class="commute-route">
@@ -294,76 +375,107 @@
       </div>
       <div id="nsTrains"><span class="loading-txt">Chargement des départs…</span></div>
     </div>
+
     <div class="sh">Perturbations NS</div>
     <div class="card" id="nsDisruptions"><span class="loading-txt">Chargement…</span></div>
+
     <div class="sh">Météo — Arnhem</div>
     <div class="card" id="lifeWeather"><span class="loading-txt">Chargement…</span></div>
   </div>
 
   <!-- ── 9. Automation ── -->
+  <!-- ── 9. Automation — OpenClaw Agents ── -->
   <div class="page" id="page-auto">
     <div class="page-toolbar">
-      <div class="page-title">Automatisation</div>
-      <span class="badge b-off" style="align-self:center">Bêta</span>
-    </div>
-    <div class="sh">Statut des tâches</div>
-    <div id="autoJobs"></div>
-    <div class="sh">Journal d'audit</div>
-    <div class="card" id="autoAuditLog">
-      <div class="card-head">
-        <span class="card-title">Événements récents</span>
-        <button class="refresh-btn" id="refreshAudit" style="padding:4px 10px;font-size:11px">Actualiser</button>
+      <div>
+        <div class="page-title">Agents & Automation</div>
+        <div class="page-sub" id="autoSubtitle">OpenClaw · LLM Cascade</div>
       </div>
-      <div id="auditLogContent"><span class="loading-txt">Journal vide.</span></div>
+      <button class="refresh-btn" id="refreshAuto" style="padding:5px 11px;font-size:12px">↺</button>
     </div>
-    <div class="sh">Triggers actifs</div>
-    <div class="card">
-      <div class="card-head"><span class="card-title">Rafraîchissement automatique</span><span class="badge b-ok">Actif</span></div>
-      <div class="stat-row"><span class="label">Intervalle</span><span class="value">60 secondes</span></div>
-      <div class="stat-row"><span class="label">Widgets mis à jour</span><span class="value">Finance, NS, Équipe</span></div>
+
+    <!-- Agent execution panel (shown when agent selected) -->
+    <div id="agentRunPanel" hidden>
+      <div class="agent-exec-card">
+        <div class="agent-exec-header" id="agentExecHeader">
+          <button class="agent-back-btn" id="agentBackBtn">← Agents</button>
+          <div class="agent-exec-meta" id="agentExecMeta"></div>
+        </div>
+        <div class="agent-exec-input-row">
+          <textarea id="agentRunInput" class="staff-context-input" rows="2"
+            placeholder="Décris la tâche ou laisse vide pour le prompt par défaut…"
+            autocorrect="off" spellcheck="false"></textarea>
+          <button class="btn btn-sky" id="agentRunBtn" style="margin-top:8px;width:100%">▶ Exécuter via LLM Cascade</button>
+        </div>
+        <div class="agent-exec-log" id="agentExecLog" hidden></div>
+      </div>
     </div>
-    <div class="card">
-      <div class="card-head"><span class="card-title">Routeur IA — Cascade</span><span class="badge b-ok">Actif</span></div>
-      <div class="stat-row"><span class="label">Simple / rapide</span><span class="value">Groq LLaMA 3.3 (priorité)</span></div>
-      <div class="stat-row"><span class="label">Complexe / analyse</span><span class="value">Gemini Flash → OpenRouter</span></div>
-      <div class="stat-row"><span class="label">Fallback</span><span class="value">Mistral → Together → LiteLLM</span></div>
-      <div class="stat-row"><span class="label">Pro (explicite)</span><span class="value">Claude via LiteLLM</span></div>
-      <div class="stat-row"><span class="label">Seuil auto-escalade</span><span class="value">&gt;800 car. ou mot-clé stratégique</span></div>
+
+    <!-- Agent grid (hidden when execution panel open) -->
+    <div id="agentListPanel">
+      <!-- Search -->
+      <div class="agent-search-row">
+        <input id="agentSearch" class="agent-search-inp" type="search"
+          placeholder="🔍 Rechercher un agent…" autocorrect="off" spellcheck="false">
+      </div>
+
+      <!-- Stat bar -->
+      <div class="agent-stat-bar" id="agentStatBar">
+        <span class="loading-txt">Chargement…</span>
+      </div>
+
+      <!-- Category sections populated by JS -->
+      <div id="agentGrid"></div>
+
+      <!-- Skills browser -->
+      <div class="sh" style="margin-top:18px">
+        Skills disponibles <span class="badge b-sky" id="skillsCountBadge" style="font-size:11px;vertical-align:middle"></span>
+      </div>
+      <div id="skillsWrap" class="skills-wrap"></div>
+
+      <!-- LLM Cascade -->
+      <div class="sh" style="margin-top:18px">Routeur IA — Cascade gratuite</div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">Cascade Gratuite</span><span class="badge b-ok">Actif</span></div>
+        <div class="stat-row"><span class="label">Simple / rapide</span><span class="value">Groq Qwen 3.8 (priorité)</span></div>
+        <div class="stat-row"><span class="label">Complexe / analyse</span><span class="value">Gemini Flash → OpenRouter</span></div>
+        <div class="stat-row"><span class="label">Fallback gratuit</span><span class="value">Cohere Command R+</span></div>
+        <div class="stat-row"><span class="label">NVIDIA NIM</span><span class="value">STANDBY (activation requise)</span></div>
+        <div class="stat-row"><span class="label">Pro (explicite)</span><span class="value">Claude via LiteLLM</span></div>
+      </div>
+
+      <!-- Background jobs -->
+      <div class="sh" style="margin-top:18px">Tâches de fond</div>
+      <div id="autoJobs"></div>
+
+      <!-- Audit log -->
+      <div class="sh" style="margin-top:18px">Journal d'audit</div>
+      <div class="card" id="autoAuditLog">
+        <div class="card-head">
+          <span class="card-title">Événements récents</span>
+          <button class="refresh-btn" id="refreshAudit" style="padding:4px 10px;font-size:11px">Actualiser</button>
+        </div>
+        <div id="auditLogContent"><span class="loading-txt">Journal vide.</span></div>
+      </div>
     </div>
   </div>
 
   <!-- ── 10. Memory & Settings ── -->
   <div class="page" id="page-mem">
     <div class="page-toolbar">
-      <div class="page-title">Mémoire &amp; Paramètres</div>
-    </div>
-
-    <div class="sh">Thème</div>
-    <div class="card">
-      <div class="brow">
-        <button class="btn btn-g btn-sm" id="themeLight">☀️ Clair</button>
-        <button class="btn btn-g btn-sm" id="themeDark">🌙 Sombre</button>
+      <div>
+        <div class="page-title">Mémoire &amp; Config</div>
+        <div class="page-sub">Tokens · Comptes · Profil</div>
       </div>
     </div>
 
-    <div class="sh">Langues actives</div>
-    <div class="card">
-      <div id="langPicker">
-        <span class="lang-pill active" data-lang="fr">🇫🇷 Français</span>
-        <span class="lang-pill active" data-lang="en">🇬🇧 English</span>
-        <span class="lang-pill active" data-lang="ar">🇩🇿 Arabe/Darija</span>
-        <span class="lang-pill active" data-lang="uk">🇺🇦 Ukrainien</span>
-        <span class="lang-pill active" data-lang="ru">🇷🇺 Russe</span>
-      </div>
-    </div>
-
-    <!-- ─ Free AI providers guide ─ -->
+    <!-- Free AI providers -->
     <div class="sh">Fournisseurs IA Gratuits</div>
     <div class="card" id="aiProvidersCard">
       <span class="loading-txt">Chargement…</span>
     </div>
 
-    <!-- ─ Tokens (server env vars + local tokens) ─ -->
+    <!-- Tokens -->
     <div class="sh">Tokens locaux (NS · Telegram · LiteLLM)</div>
     <div class="card">
       <div class="token-row">
@@ -389,10 +501,9 @@
       </div>
     </div>
 
-    <!-- ─ Communications account links ─ -->
+    <!-- Communications account links -->
     <div class="sh">Liens Comptes — Communications</div>
     <div class="card" id="accountLinksCard">
-      <!-- Telegram ×2 -->
       <div class="acct-group-lbl">✈️ Telegram</div>
       <div class="token-row">
         <div class="token-label">Compte 1 — URL ou t.me/…</div>
@@ -408,7 +519,6 @@
           <button class="token-save" data-key="tgram2_url">Sauver</button>
         </div>
       </div>
-      <!-- WhatsApp ×2 -->
       <div class="acct-group-lbl" style="margin-top:10px">📱 WhatsApp</div>
       <div class="token-row">
         <div class="token-label">Compte 1 — URL</div>
@@ -424,7 +534,6 @@
           <button class="token-save" data-key="wa2_url">Sauver</button>
         </div>
       </div>
-      <!-- Instagram ×2 -->
       <div class="acct-group-lbl" style="margin-top:10px">📸 Instagram</div>
       <div class="token-row">
         <div class="token-label">Compte 1 — URL ou instagram.com/…</div>
@@ -442,7 +551,7 @@
       </div>
     </div>
 
-    <!-- ─ Profile ─ -->
+    <!-- Profile -->
     <div class="sh">Profil</div>
     <div class="card">
       <div class="stat-row"><span class="label">Nom</span><span class="value">Halim Belkacem</span></div>
@@ -451,6 +560,7 @@
       <div class="stat-row"><span class="label">Projets actifs</span><span class="value">NEXORA, ForgCV, Inditex/ZARA</span></div>
     </div>
 
+    <!-- Données locales -->
     <div class="sh">Données locales</div>
     <div class="card">
       <div class="brow">
@@ -462,31 +572,61 @@
 
 </main>
 
-<!-- ══ BOTTOM TAB BAR ══ -->
+<!-- ══ STAFF MESSAGE BOTTOM SHEET ══ -->
+<div class="work-sheet-backdrop" id="msgSheetBackdrop"></div>
+<div class="work-sheet" id="msgSheet" role="dialog" aria-modal="true" aria-label="Staff Message Generator">
+  <div class="work-sheet-handle"></div>
+  <div class="work-sheet-head">
+    <span class="work-sheet-title">✦ Staff Message Generator</span>
+    <button class="work-sheet-close" id="msgSheetClose" aria-label="Close">✕</button>
+  </div>
+  <div class="work-sheet-body">
+
+    <!-- Language picker (output language of the message) -->
+    <div class="staff-lang-row" id="staffLangRow">
+      <button class="staff-lang-btn active" data-lang="en">🇬🇧 EN</button>
+      <button class="staff-lang-btn" data-lang="fr">🇫🇷 FR</button>
+      <button class="staff-lang-btn" data-lang="nl">🇳🇱 NL</button>
+      <button class="staff-lang-btn" data-lang="uk">🇺🇦 UK</button>
+      <button class="staff-lang-btn" data-lang="ru">🇷🇺 RU</button>
+    </div>
+
+    <!-- Message type -->
+    <div class="staff-msg-btns" style="margin-top:10px">
+      <button class="staff-msg-type active" data-type="team-update">📢 Team Update</button>
+      <button class="staff-msg-type" data-type="direct-message">💬 Direct Message</button>
+    </div>
+
+    <!-- Team Update: free-text context textarea -->
+    <div id="teamUpdateWrap">
+      <div class="il" style="margin-top:12px;margin-bottom:5px">Your message / context <span style="color:var(--txt3);font-weight:400">(any language)</span></div>
+      <textarea id="teamContextInput" class="staff-context-input" rows="3" placeholder="e.g.: today we have a visit, follow the process, work clean and fast…" autocorrect="off" spellcheck="false"></textarea>
+    </div>
+
+    <!-- Direct Message: free-text task assignment textarea -->
+    <div id="staffDmWrap" hidden>
+      <div class="il" style="margin-top:12px;margin-bottom:5px">Task assignments <span style="color:var(--txt3);font-weight:400">(name: task, one per line)</span></div>
+      <textarea id="staffTaskInput" class="staff-context-input" rows="4" placeholder="Ivan: take plastic for hanging ladies then go external&#10;Daniel: do hanging kids&#10;Anna: do return" autocorrect="off" spellcheck="false"></textarea>
+      <div class="staff-assign-matches" id="staffAssignMatches"></div>
+    </div>
+
+    <!-- Today's context (populated on sheet open) -->
+    <div class="staff-ctx-bar" id="staffCtxBar"></div>
+
+    <button class="btn btn-sky" id="staffGenBtn" style="margin-top:10px;width:100%">✦ Generate</button>
+    <div id="staffMsgResult"></div>
+  </div>
+</div>
+
+<!-- ══ BOTTOM TAB BAR (mobile only) ══ -->
 <nav class="tab-bar" id="tabBar">
   <div class="tab active" data-page="page-cmd">
-    <span class="tab-ic">🏠</span>
+    <span class="tab-ic">⌂</span>
     <span class="tab-lb">Center</span>
   </div>
   <div class="tab" data-page="page-chat">
-    <span class="tab-ic">💬</span>
+    <span class="tab-ic">✦</span>
     <span class="tab-lb">Chat</span>
-  </div>
-  <div class="tab" data-page="page-inbox">
-    <span class="tab-ic">📬</span>
-    <span class="tab-lb">Inbox</span>
-  </div>
-  <div class="tab" data-page="page-biz">
-    <span class="tab-ic">📈</span>
-    <span class="tab-lb">Growth</span>
-  </div>
-  <div class="tab" data-page="page-intel">
-    <span class="tab-ic">🌍</span>
-    <span class="tab-lb">Intel</span>
-  </div>
-  <div class="tab" data-page="page-fin">
-    <span class="tab-ic">💰</span>
-    <span class="tab-lb">Finance</span>
   </div>
   <div class="tab" data-page="page-work">
     <span class="tab-ic">🏢</span>
@@ -496,15 +636,44 @@
     <span class="tab-ic">🚉</span>
     <span class="tab-lb">Life</span>
   </div>
-  <div class="tab" data-page="page-auto">
-    <span class="tab-ic">⚙️</span>
-    <span class="tab-lb">Auto</span>
-  </div>
-  <div class="tab" data-page="page-mem">
-    <span class="tab-ic">🧠</span>
-    <span class="tab-lb">Memory</span>
+  <div class="tab tab-more" id="tabMore">
+    <span class="tab-ic">···</span>
+    <span class="tab-lb">Plus</span>
   </div>
 </nav>
+
+<!-- ══ MORE DRAWER ══ -->
+<div class="more-backdrop" id="moreBackdrop"></div>
+<div class="more-drawer" id="moreDrawer">
+  <div class="more-handle"></div>
+  <div class="more-title">Toutes les sections</div>
+  <div class="more-grid">
+    <div class="more-item" data-page="page-inbox">
+      <span class="more-ic">📬</span>
+      <span class="more-lb">Inbox</span>
+    </div>
+    <div class="more-item" data-page="page-biz">
+      <span class="more-ic">📈</span>
+      <span class="more-lb">Growth</span>
+    </div>
+    <div class="more-item" data-page="page-intel">
+      <span class="more-ic">🌍</span>
+      <span class="more-lb">Intel</span>
+    </div>
+    <div class="more-item" data-page="page-fin">
+      <span class="more-ic">💰</span>
+      <span class="more-lb">Finance</span>
+    </div>
+    <div class="more-item" data-page="page-auto">
+      <span class="more-ic">⚙️</span>
+      <span class="more-lb">Auto</span>
+    </div>
+    <div class="more-item" data-page="page-mem">
+      <span class="more-ic">🧠</span>
+      <span class="more-lb">Mémoire</span>
+    </div>
+  </div>
+</div>
 
 <!-- ══ TOAST ══ -->
 <div class="toast" id="toast"></div>
