@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "note": "ZARA Utrecht weekly planning data. Stores PEP/DC1 inputs per week. Key = ISO date of Monday.",
+  "weeks": {
+    "2026-12-07": {
+      "pep": {
+        "mon": 12,
+        "tue": 10,
+        "wed": 8,
+        "thu": 10,
+        "fri": 14,
+        "sat": 16,
+        "sun": 9
+      },
+      "dc1": {
+        "mon": 4,
+        "tue": 3,
+        "wed": 0,
+        "thu": 3,
+        "fri": 5,
+        "sat": 0,
+        "sun": 0
+      },
+      "startTimes": {
+        "mon": "06:00",
+        "tue": "06:00",
+        "wed": "09:00",
+        "thu": "06:00",
+        "fri": "06:00",
+        "sat": "09:00",
+        "sun": "10:00"
+      },
+      "notes": {},
+      "savedAt": "2026-12-02T18:44:33.578Z"
+    }
+  }
+}

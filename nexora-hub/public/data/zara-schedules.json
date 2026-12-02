@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "note": "ZARA Utrecht schedule history. Key = ISO date of Monday. Max 10 versions per week.",
+  "weeks": {
+    "2026-12-07": [
+      {
+        "id": "v1796237073597",
+        "label": "Draft v1 — test",
+        "savedAt": "2026-12-02T18:44:33.597Z",
+        "schedule": {
+          "795": {
+            "2026-12-07": {
+              "shift": "DC1",
+              "dept": "men-kids",
+              "hours": 8.5
+            },
+            "2026-12-08": {
+              "shift": "FREE",
+              "dept": null,
+              "hours": 0
+            }
+          }
+        }
+      }
+    ]
+  }
+}

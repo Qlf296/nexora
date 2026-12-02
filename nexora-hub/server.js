@@ -59,6 +59,11 @@ const PORT = Number(process.env.PORT || 3001);
 const LITELLM_BASE_URL = process.env.LITELLM_BASE_URL || "http://localhost:31140";
 const LITELLM_MASTER_KEY = process.env.LITELLM_MASTER_KEY || "sk-nexora-local-1234";
 
+// ZARA data file paths
+const ZARA_STAFF_PATH = path.join(PUBLIC_DIR, "data", "zara-staff.json");
+const ZARA_WEEKLY_PATH = path.join(PUBLIC_DIR, "data", "zara-weekly.json");
+const ZARA_SCHED_PATH = path.join(PUBLIC_DIR, "data", "zara-schedules.json");
+
 // ---------------------------------------------------------------------------
 // In-memory router state (reset on restart — this is a status indicator for
 // the "AI Router Status" widget, not a billing ledger).
@@ -1031,6 +1036,169 @@ async function handleAgentsRun(req, res) {
 }
 
 // ---------------------------------------------------------------------------
+// ZARA Utrecht — Staff / Schedule / Weekly-plan CRUD handlers
+// ---------------------------------------------------------------------------
+
+/** Thin JSON file read helper with error guard */
+async function readJSON(filePath) {
+  try {
+    return JSON.parse(await fs.promises.readFile(filePath, "utf8"));
+  } catch (_) {
+    return null;
+  }
+}
+async function writeJSON(filePath, data) {
+  await fs.promises.writeFile(filePath, JSON.stringify(data, null, 2), "utf8");
+}
+
+/** GET /api/zara/staff  — full staff DB */
+async function handleZaraStaff(req, res) {
+  const data = await readJSON(ZARA_STAFF_PATH);
+  if (!data) return sendJSON(res, 500, { error: "staff file missing" });
+  sendJSON(res, 200, data);
+}
+
+/** PATCH /api/zara/staff  — update one or more staff fields by id.
+    Body: { id: number, ...fields } or { staff: [...] } for bulk. */
+async function handleZaraStaffPatch(req, res) {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch (_) {
+    return sendJSON(res, 400, { error: "invalid JSON" });
+  }
+  const data = await readJSON(ZARA_STAFF_PATH);
+  if (!data) return sendJSON(res, 500, { error: "staff file missing" });
+
+  const updates = Array.isArray(payload.staff) ? payload.staff : [payload];
+  for (const upd of updates) {
+    const idx = data.staff.findIndex((s) => s.id === upd.id);
+    if (idx === -1) continue;
+    data.staff[idx] = { ...data.staff[idx], ...upd };
+  }
+  data.updatedAt = new Date().toISOString();
+  await writeJSON(ZARA_STAFF_PATH, data);
+  sendJSON(res, 200, { ok: true, updatedAt: data.updatedAt });
+}
+
+/** GET /api/zara/schedule?week=YYYY-MM-DD  — get all versions for a week */
+async function handleZaraScheduleGet(req, res, params) {
+  const week = params.get("week");
+  if (!week) return sendJSON(res, 400, { error: "?week= required" });
+  const data = await readJSON(ZARA_SCHED_PATH);
+  if (!data) return sendJSON(res, 500, { error: "schedule file missing" });
+  sendJSON(res, 200, { week, versions: data.weeks[week] || [] });
+}
+
+/** POST /api/zara/schedule  — save a new schedule version for a week.
+    Body: { week: "YYYY-MM-DD", label: "Draft v1", schedule: {...} }  */
+async function handleZaraSchedulePost(req, res) {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch (_) {
+    return sendJSON(res, 400, { error: "invalid JSON" });
+  }
+  const { week, label, schedule } = payload;
+  if (!week || !schedule) return sendJSON(res, 400, { error: "week + schedule required" });
+
+  const data = (await readJSON(ZARA_SCHED_PATH)) || { version: 1, weeks: {} };
+  if (!data.weeks[week]) data.weeks[week] = [];
+  const versions = data.weeks[week];
+  // Max 10 versions — drop oldest if needed
+  if (versions.length >= 10) versions.shift();
+  versions.push({
+    id: `v${Date.now()}`,
+    label: label || `Version ${versions.length + 1}`,
+    savedAt: new Date().toISOString(),
+    schedule,
+  });
+  await writeJSON(ZARA_SCHED_PATH, data);
+  sendJSON(res, 200, { ok: true, week, version: versions[versions.length - 1] });
+}
+
+/** GET /api/zara/weekly-plan?week=YYYY-MM-DD */
+async function handleZaraWeeklyPlanGet(req, res, params) {
+  const week = params.get("week");
+  if (!week) return sendJSON(res, 400, { error: "?week= required" });
+  const data = await readJSON(ZARA_WEEKLY_PATH);
+  if (!data) return sendJSON(res, 500, { error: "weekly file missing" });
+  sendJSON(res, 200, { week, plan: data.weeks[week] || null });
+}
+
+/** POST /api/zara/weekly-plan  — save PEP / DC1 targets for a week.
+    Body: { week: "YYYY-MM-DD", plan: { pep: {...}, dc1: {...} } } */
+async function handleZaraWeeklyPlanPost(req, res) {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch (_) {
+    return sendJSON(res, 400, { error: "invalid JSON" });
+  }
+  const { week, plan } = payload;
+  if (!week || !plan) return sendJSON(res, 400, { error: "week + plan required" });
+
+  const data = (await readJSON(ZARA_WEEKLY_PATH)) || { version: 1, weeks: {} };
+  data.weeks[week] = { ...plan, savedAt: new Date().toISOString() };
+  await writeJSON(ZARA_WEEKLY_PATH, data);
+  sendJSON(res, 200, { ok: true, week });
+}
+
+/** POST /api/zara/chat  — ZARA scheduling assistant via existing chat pipeline. */
+async function handleZaraChat(req, res) {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch (_) {
+    return sendJSON(res, 400, { error: "invalid JSON" });
+  }
+
+  const staffData = await readJSON(ZARA_STAFF_PATH);
+  const staffSummary = staffData
+    ? `Staff: ${staffData.staff.length} employees, departments: ${Object.keys(staffData.departments).join(", ")}.`
+    : "";
+
+  const system = [
+    "You are ZARA Assistant, an intelligent workforce scheduling assistant for ZARA Utrecht.",
+    "You help plan weekly schedules, manage staff availability, suggest replacements, and answer scheduling questions.",
+    staffSummary,
+    "Respond concisely and professionally. Use French if the user writes in French.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const messages = [
+    { role: "system", content: system },
+    ...(payload.messages || [{ role: "user", content: payload.message || "" }]),
+  ];
+
+  const fakeReq = Object.assign(Object.create(req), {
+    method: "POST",
+    _body: JSON.stringify({ messages, tier: "auto" }),
+    [Symbol.asyncIterator]() {
+      let sent = false;
+      return {
+        next: async () => {
+          if (sent) return { done: true };
+          sent = true;
+          return { value: Buffer.from(this._body), done: false };
+        },
+      };
+    },
+  });
+
+  return handleChat(fakeReq, res);
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 const server = http.createServer(async (req, res) => {
@@ -1077,6 +1245,23 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/api/agents/run" && req.method === "POST") {
       return await handleAgentsRun(req, res);
+    }
+
+    // ── ZARA Utrecht Scheduling API ─────────────────────────────────────────
+    if (url.pathname === "/api/zara/staff") {
+      if (req.method === "GET") return await handleZaraStaff(req, res);
+      if (req.method === "PATCH") return await handleZaraStaffPatch(req, res);
+    }
+    if (url.pathname === "/api/zara/schedule") {
+      if (req.method === "GET") return await handleZaraScheduleGet(req, res, url.searchParams);
+      if (req.method === "POST") return await handleZaraSchedulePost(req, res);
+    }
+    if (url.pathname === "/api/zara/weekly-plan") {
+      if (req.method === "GET") return await handleZaraWeeklyPlanGet(req, res, url.searchParams);
+      if (req.method === "POST") return await handleZaraWeeklyPlanPost(req, res);
+    }
+    if (url.pathname === "/api/zara/chat" && req.method === "POST") {
+      return await handleZaraChat(req, res);
     }
 
     return serveStatic(req, res);

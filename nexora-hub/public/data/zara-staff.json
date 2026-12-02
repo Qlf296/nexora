@@ -1,0 +1,368 @@
+{
+  "version": 2,
+  "updatedAt": "2026-12-02T00:00:00Z",
+  "note": "ZARA Utrecht staff profiles. Source of truth for scheduling. Skills 1-5 (1=beginner, 5=expert). Departments: men-kids, ladies-hanging, ladies-folding, men-dept, kids-dept, evening, backstock, stock-rotation, flexible.",
+  "departments": {
+    "men-kids":      { "label": "Men & Kids (DC1)",   "color": "#5b8cff", "dc1": true  },
+    "ladies-hanging":{ "label": "Ladies Hanging",      "color": "#a78bfa", "dc1": false },
+    "ladies-folding":{ "label": "Ladies Folding",      "color": "#f472b6", "dc1": false },
+    "men-dept":      { "label": "Men Department",      "color": "#38bdf8", "dc1": false },
+    "kids-dept":     { "label": "Kids Department",     "color": "#fb923c", "dc1": false },
+    "evening":       { "label": "Evening Shift",       "color": "#818cf8", "dc1": false },
+    "backstock":     { "label": "Backstock",           "color": "#34d399", "dc1": false },
+    "stock-rotation":{ "label": "Stock Rotation",      "color": "#fbbf24", "dc1": false },
+    "flexible":      { "label": "Flexible",            "color": "#94a3b8", "dc1": false }
+  },
+  "staff": [
+    {
+      "id": 795, "badge": "400795", "name": "Belkacem Halim", "role": "TL",
+      "email": "halimbelkacem27@gmail.com", "active": true, "contract_hours": 38,
+      "departments": ["men-kids","ladies-hanging","ladies-folding","backstock","flexible"],
+      "primary_dept": "men-kids",
+      "can_open_6am": true, "can_close_22pm": true, "can_work_split_shift": false,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 5, "hanging": 4, "sorting": 5, "sorting_boxes": 5, "backstock": 5, "stock_delivery": 5, "rotation": 4 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 248, "badge": "400248", "name": "Storozhuk Natalia", "role": "STL",
+      "email": "Storozhuk.natasha0333@gmail.com", "active": true, "contract_hours": 38,
+      "departments": ["ladies-hanging","ladies-folding","men-kids","flexible"],
+      "primary_dept": "ladies-hanging",
+      "can_open_6am": true, "can_close_22pm": true, "can_work_split_shift": false,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 5, "hanging": 5, "sorting": 5, "sorting_boxes": 4, "backstock": 4, "stock_delivery": 4, "rotation": 5 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 141, "badge": "400141", "name": "Liutkin Oleksandr", "role": null,
+      "email": "liutkin0603@gmail.com", "active": true, "contract_hours": 38,
+      "departments": ["men-kids","backstock","stock-rotation"],
+      "primary_dept": "men-kids",
+      "can_open_6am": true, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 4, "hanging": 2, "sorting": 3, "sorting_boxes": 5, "backstock": 4, "stock_delivery": 5, "rotation": 4 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 360, "badge": "400360", "name": "Hatemi MJ Hazem", "role": null,
+      "email": "hazimmj5@gmail.com", "active": true, "contract_hours": 38,
+      "departments": ["men-kids","men-dept","backstock"],
+      "primary_dept": "men-kids",
+      "can_open_6am": true, "can_close_22pm": true, "can_work_split_shift": true,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 4, "hanging": 3, "sorting": 4, "sorting_boxes": 5, "backstock": 4, "stock_delivery": 4, "rotation": 3 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 559, "badge": "400559", "name": "Pidperyhora Nataliia", "role": null,
+      "email": "nataliiasymchych@gmail.com", "active": true, "contract_hours": 32,
+      "departments": ["ladies-hanging","ladies-folding","flexible"],
+      "primary_dept": "ladies-hanging",
+      "can_open_6am": false, "can_close_22pm": true, "can_work_split_shift": false,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 5, "sorting": 4, "sorting_boxes": 3, "backstock": 3, "stock_delivery": 2, "rotation": 3 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 734, "badge": "400734", "name": "Fastova Tetiana", "role": null,
+      "email": "tatanafastova7@gmail.com", "active": true, "contract_hours": 32,
+      "departments": ["ladies-folding","ladies-hanging"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 3, "sorting": 4, "sorting_boxes": 2, "backstock": 2, "stock_delivery": 2, "rotation": 3 },
+      "recurring_unavail": {"2": "off"}, "fixed_days": [], "max_days_week": 5, "notes": "Wednesday off"
+    },
+    {
+      "id": 812, "badge": "400812", "name": "Mosiienko Ivan", "role": null,
+      "email": "vanamosienko19@gmail.com", "active": true, "contract_hours": 38,
+      "departments": ["men-kids","backstock","stock-rotation"],
+      "primary_dept": "men-kids",
+      "can_open_6am": true, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 4, "hanging": 2, "sorting": 3, "sorting_boxes": 5, "backstock": 4, "stock_delivery": 5, "rotation": 3 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 890, "badge": "400890", "name": "Kadachynov Serhii", "role": null,
+      "email": "kadachigovs@gmail.com", "active": true, "contract_hours": 38,
+      "departments": ["men-kids","backstock","men-dept"],
+      "primary_dept": "men-kids",
+      "can_open_6am": true, "can_close_22pm": true, "can_work_split_shift": true,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 4, "hanging": 2, "sorting": 4, "sorting_boxes": 5, "backstock": 5, "stock_delivery": 4, "rotation": 4 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 991, "badge": "400991", "name": "Alisawy Ali", "role": null,
+      "email": "sksbbdjj@gmail.com", "active": true, "contract_hours": 32,
+      "departments": ["men-dept","flexible","evening"],
+      "primary_dept": "men-dept",
+      "can_open_6am": false, "can_close_22pm": true, "can_work_split_shift": false,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 2, "sorting": 3, "sorting_boxes": 3, "backstock": 3, "stock_delivery": 3, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 946, "badge": "400946", "name": "Kozynets Roman", "role": null,
+      "email": "romakozynets@gmail.com", "active": true, "contract_hours": 32,
+      "departments": ["men-kids","backstock"],
+      "primary_dept": "men-kids",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 2, "sorting": 3, "sorting_boxes": 4, "backstock": 3, "stock_delivery": 3, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 139, "badge": "400139", "name": "Kadachyhova Kateryna", "role": null,
+      "email": "Kadachigovae@gmail.com", "active": true, "contract_hours": 32,
+      "departments": ["ladies-folding","ladies-hanging","flexible"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 3, "sorting": 4, "sorting_boxes": 2, "backstock": 3, "stock_delivery": 2, "rotation": 3 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 793, "badge": "400793", "name": "Dolharova Anastasiia", "role": null,
+      "email": "nastya.baranova8@gmail.com", "active": true, "contract_hours": 32,
+      "departments": ["ladies-folding","ladies-hanging","evening"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": true, "can_work_split_shift": false,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 4, "sorting": 4, "sorting_boxes": 2, "backstock": 3, "stock_delivery": 2, "rotation": 3 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 428, "badge": "400428", "name": "Kosov Iryna", "role": null,
+      "email": "kosova.irina1984@gmail.com", "active": true, "contract_hours": 32,
+      "departments": ["ladies-folding","ladies-hanging"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 3, "sorting": 4, "sorting_boxes": 2, "backstock": 2, "stock_delivery": 2, "rotation": 3 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 827, "badge": "400827", "name": "Potera Maksym", "role": null,
+      "email": "maksimpotera@gmail.com", "active": true, "contract_hours": 38,
+      "departments": ["men-kids","backstock","stock-rotation"],
+      "primary_dept": "men-kids",
+      "can_open_6am": true, "can_close_22pm": true, "can_work_split_shift": true,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 4, "hanging": 2, "sorting": 4, "sorting_boxes": 5, "backstock": 4, "stock_delivery": 5, "rotation": 4 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1006, "badge": "401006", "name": "Poliukhovych Stanislav", "role": null,
+      "email": "kripys.fochan@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["men-kids","backstock"],
+      "primary_dept": "men-kids",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 2, "sorting": 3, "sorting_boxes": 3, "backstock": 3, "stock_delivery": 3, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1007, "badge": "401007", "name": "Titova Natalia", "role": null,
+      "email": "Nataliti013@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["ladies-folding","ladies-hanging"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 3, "sorting": 3, "sorting_boxes": 2, "backstock": 2, "stock_delivery": 2, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1053, "badge": "401053", "name": "Pienov Daniel", "role": null,
+      "email": "Penovdaniel16@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["men-kids","backstock"],
+      "primary_dept": "men-kids",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 2, "sorting": 2, "sorting_boxes": 3, "backstock": 2, "stock_delivery": 3, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1190, "badge": "401190", "name": "Kosenko Luidmyla", "role": null,
+      "email": "kosenko.ivanna@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["ladies-folding","flexible"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 2, "sorting": 3, "sorting_boxes": 2, "backstock": 2, "stock_delivery": 2, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1243, "badge": "401243", "name": "Shivangi Kumari Shaw", "role": null,
+      "email": "Shivangi31july@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["ladies-hanging","ladies-folding","flexible"],
+      "primary_dept": "ladies-hanging",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 3, "sorting": 2, "sorting_boxes": 2, "backstock": 2, "stock_delivery": 1, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1276, "badge": "401276", "name": "Soumita Das", "role": null,
+      "email": "Tinasoumita@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["ladies-hanging","ladies-folding"],
+      "primary_dept": "ladies-hanging",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 3, "sorting": 2, "sorting_boxes": 2, "backstock": 2, "stock_delivery": 1, "rotation": 2 },
+      "recurring_unavail": {"2": "partial-13-18"}, "fixed_days": [], "max_days_week": 5, "notes": "Wednesday 13:00-18:00 unavailable"
+    },
+    {
+      "id": 1306, "badge": "401306", "name": "Sofia Fyruk", "role": null,
+      "email": "furyksofiia@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["ladies-folding","ladies-hanging"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 2, "sorting": 2, "sorting_boxes": 2, "backstock": 1, "stock_delivery": 1, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1349, "badge": "401349", "name": "Jessie Lim", "role": null,
+      "email": "jessielim520@gmail.com", "active": true, "contract_hours": 16,
+      "departments": ["ladies-folding","flexible"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 2, "sorting": 2, "sorting_boxes": 1, "backstock": 1, "stock_delivery": 1, "rotation": 1 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 4, "notes": ""
+    },
+    {
+      "id": 1378, "badge": "401378", "name": "Maneesh Kelly", "role": null,
+      "email": "maneesh@iinet.net.au", "active": true, "contract_hours": 16,
+      "departments": ["men-dept","flexible"],
+      "primary_dept": "men-dept",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 1, "sorting": 2, "sorting_boxes": 2, "backstock": 1, "stock_delivery": 1, "rotation": 1 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 4, "notes": ""
+    },
+    {
+      "id": 1459, "badge": "401459", "name": "Vadym Kuzmynskyi", "role": null,
+      "email": "kuzminskii1978@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["men-kids","backstock"],
+      "primary_dept": "men-kids",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 2, "sorting": 3, "sorting_boxes": 3, "backstock": 3, "stock_delivery": 3, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1467, "badge": "401467", "name": "Pavliuk Ivan", "role": null,
+      "email": "pavliuk.ivan.045@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["men-kids","backstock"],
+      "primary_dept": "men-kids",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 2, "sorting": 2, "sorting_boxes": 3, "backstock": 2, "stock_delivery": 2, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1490, "badge": "401490", "name": "Sajeda Rozba", "role": null,
+      "email": "sajedarozba1@gmail.com", "active": true, "contract_hours": 16,
+      "departments": ["ladies-folding","flexible"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 1, "hanging": 1, "sorting": 1, "sorting_boxes": 1, "backstock": 1, "stock_delivery": 1, "rotation": 1 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 4, "notes": ""
+    },
+    {
+      "id": 1489, "badge": "401489", "name": "Shewit Mekonen Abreha", "role": null,
+      "email": "shashitmoke@gmail.com", "active": true, "contract_hours": 16,
+      "departments": ["ladies-hanging","flexible"],
+      "primary_dept": "ladies-hanging",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 1, "hanging": 2, "sorting": 1, "sorting_boxes": 1, "backstock": 1, "stock_delivery": 1, "rotation": 1 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 4, "notes": ""
+    },
+    {
+      "id": 1582, "badge": "401582", "name": "Drachuk Yuliia", "role": null,
+      "email": "yulya.drachukyara@gmail.com", "active": true, "contract_hours": 16,
+      "departments": ["ladies-hanging","ladies-folding"],
+      "primary_dept": "ladies-hanging",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 2, "sorting": 2, "sorting_boxes": 1, "backstock": 1, "stock_delivery": 1, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 4, "notes": ""
+    },
+    {
+      "id": 1615, "badge": "401615", "name": "Iman EL Ouardi", "role": null,
+      "email": "imanelouardi98@gmail.com", "active": true, "contract_hours": 16,
+      "departments": ["ladies-hanging","flexible"],
+      "primary_dept": "ladies-hanging",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 1, "hanging": 2, "sorting": 1, "sorting_boxes": 1, "backstock": 1, "stock_delivery": 1, "rotation": 1 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 4, "notes": ""
+    },
+    {
+      "id": 1613, "badge": "401613", "name": "Ameen Alhaza's", "role": null,
+      "email": "amen.nh2@gmail.com", "active": true, "contract_hours": 16,
+      "departments": ["men-dept","flexible"],
+      "primary_dept": "men-dept",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 1, "hanging": 1, "sorting": 1, "sorting_boxes": 2, "backstock": 1, "stock_delivery": 1, "rotation": 1 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 4, "notes": ""
+    },
+    {
+      "id": 1625, "badge": "401625", "name": "Marchenko Andrii", "role": null,
+      "email": "andreymrchenko@gmail.com", "active": true, "contract_hours": 24,
+      "departments": ["men-kids","backstock"],
+      "primary_dept": "men-kids",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 1, "sorting": 2, "sorting_boxes": 2, "backstock": 2, "stock_delivery": 2, "rotation": 2 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    },
+    {
+      "id": 1597, "badge": "401597", "name": "Aidan Young", "role": null,
+      "email": "youngaidan55@gmail.com", "active": true, "contract_hours": 16,
+      "departments": ["men-dept","flexible"],
+      "primary_dept": "men-dept",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 1, "hanging": 1, "sorting": 1, "sorting_boxes": 1, "backstock": 1, "stock_delivery": 1, "rotation": 1 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 4, "notes": ""
+    },
+    {
+      "id": 1643, "badge": "401643", "name": "Anna D. Taienchuk", "role": null,
+      "email": "Annataen@gmail.com", "active": true, "contract_hours": 16,
+      "departments": ["ladies-folding","ladies-hanging"],
+      "primary_dept": "ladies-folding",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 2, "hanging": 2, "sorting": 2, "sorting_boxes": 1, "backstock": 1, "stock_delivery": 1, "rotation": 1 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 4, "notes": ""
+    },
+    {
+      "id": 1655, "badge": "401655", "name": "Sanjay Kumar", "role": null,
+      "email": "Mandawra3265@gmail.com", "active": true, "contract_hours": 16,
+      "departments": ["men-dept","flexible"],
+      "primary_dept": "men-dept",
+      "can_open_6am": false, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": false, "sundays_worked_this_month": 0,
+      "skills": { "picking": 1, "hanging": 1, "sorting": 1, "sorting_boxes": 1, "backstock": 1, "stock_delivery": 1, "rotation": 1 },
+      "recurring_unavail": {"0":"off","2":"off","4":"off"}, "fixed_days": [], "max_days_week": 4, "notes": "Mon/Wed/Fri off"
+    },
+    {
+      "id": 964, "badge": "400964", "name": "Levytskyi Yenheni", "role": null,
+      "email": null, "active": true, "contract_hours": 32,
+      "departments": ["men-kids","backstock","stock-rotation"],
+      "primary_dept": "men-kids",
+      "can_open_6am": true, "can_close_22pm": false, "can_work_split_shift": false,
+      "eligible_for_sunday": true, "sundays_worked_this_month": 0,
+      "skills": { "picking": 3, "hanging": 2, "sorting": 3, "sorting_boxes": 4, "backstock": 3, "stock_delivery": 4, "rotation": 3 },
+      "recurring_unavail": {}, "fixed_days": [], "max_days_week": 5, "notes": ""
+    }
+  ]
+}

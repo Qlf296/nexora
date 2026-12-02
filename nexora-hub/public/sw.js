@@ -4,7 +4,7 @@
 // — they always hit the network directly so SSE streaming and live data stay
 // correct.
 
-const CACHE_VERSION = "nexora-hub-v3";
+const CACHE_VERSION = "nexora-hub-v4";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -35,8 +35,15 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// /tools/ and /data/ are always network-first (they update frequently and must
+// never be served stale — schedule-team.html, zara-staff.json, etc.)
 function isNetworkOnly(pathname) {
-  return pathname.startsWith("/api/") || pathname === "/healthz";
+  return (
+    pathname.startsWith("/api/") ||
+    pathname === "/healthz" ||
+    pathname.startsWith("/tools/") ||
+    pathname.startsWith("/data/")
+  );
 }
 
 self.addEventListener("fetch", (event) => {
