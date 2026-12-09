@@ -12,10 +12,6 @@ services:
         value: production
       - key: PORT
         value: "10000"
-    disk:
-      name: nexora-data
-      mountPath: /opt/render/project/src/public/data
-      sizeGB: 1
 
   # ── OpenClaw ─────────────────────────────────────────────────────────────────
   - type: web

@@ -31,6 +31,34 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "public");
 
+// ── Ensure data directory and seed files exist (production / first boot) ──────
+const DATA_DIR = path.join(PUBLIC_DIR, "data");
+try {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+
+  const DEFAULT_EMPLOYEES = {
+    _meta: {
+      description: "Sunday eligibility — Zara Utrecht",
+      version: "1.0",
+      updatedAt: new Date().toISOString(),
+    },
+    employees: [],
+  };
+  const DEFAULT_TRACKING = {
+    _meta: { description: "Sunday tracking", version: "1.0" },
+    records: [],
+  };
+
+  const empPath = path.join(DATA_DIR, "zara-sunday-employees.json");
+  if (!fs.existsSync(empPath))
+    fs.writeFileSync(empPath, JSON.stringify(DEFAULT_EMPLOYEES, null, 2));
+
+  const trkPath = path.join(DATA_DIR, "zara-sunday-tracking.json");
+  if (!fs.existsSync(trkPath)) fs.writeFileSync(trkPath, JSON.stringify(DEFAULT_TRACKING, null, 2));
+} catch (_) {
+  /* non-fatal */
+}
+
 // ── Zero-dependency .env loader (runs before anything reads process.env) ──────
 // Reads ./nexora-hub/.env relative to server.js so env vars are available
 // whether the server is started directly or via start.sh / Docker.
@@ -1795,6 +1823,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`[nexora-hub] listening on :${PORT} -> LiteLLM at ${LITELLM_BASE_URL}`);
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`[nexora-hub] listening on 0.0.0.0:${PORT}`);
 });
