@@ -1,0 +1,324 @@
+{
+  "_meta": {
+    "description": "Sunday eligibility and configuration for Zara Utrecht staff",
+    "version": "1.0",
+    "updatedAt": "2026-12-09T19:57:02.537Z"
+  },
+  "employees": [
+    {
+      "id": 795,
+      "badge": "400795",
+      "name": "Belkacem Halim",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": "TL"
+    },
+    {
+      "id": 248,
+      "badge": "400248",
+      "name": "Storozhuk Natalia",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": "STL"
+    },
+    {
+      "id": 141,
+      "badge": "400141",
+      "name": "Liutkin Oleksandr",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 360,
+      "badge": "400360",
+      "name": "Hatemi MJ Hazem",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 559,
+      "badge": "400559",
+      "name": "Pidperyhora Nataliia",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 734,
+      "badge": "400734",
+      "name": "Fastova Tetiana",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 812,
+      "badge": "400812",
+      "name": "Mosiienko Ivan",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 890,
+      "badge": "400890",
+      "name": "Kadachynov Serhii",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 991,
+      "badge": "400991",
+      "name": "Alisawy Ali",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 946,
+      "badge": "400946",
+      "name": "Kozynets Roman",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 139,
+      "badge": "400139",
+      "name": "Kadachyhova Kateryna",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 793,
+      "badge": "400793",
+      "name": "Dolharova Anastasiia",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 428,
+      "badge": "400428",
+      "name": "Kosov Iryna",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 827,
+      "badge": "400827",
+      "name": "Potera Maksym",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1006,
+      "badge": "401006",
+      "name": "Poliukhovych Stanislav",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1007,
+      "badge": "401007",
+      "name": "Titova Natalia",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1053,
+      "badge": "401053",
+      "name": "Pienov Daniel",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1190,
+      "badge": "401190",
+      "name": "Kosenko Luidmyla",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1243,
+      "badge": "401243",
+      "name": "Shivangi Kumari Shaw",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1276,
+      "badge": "401276",
+      "name": "Soumita Das",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1306,
+      "badge": "401306",
+      "name": "Sofia Fyruk",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1349,
+      "badge": "401349",
+      "name": "Jessie Lim",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1378,
+      "badge": "401378",
+      "name": "Maneesh Kelly",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1459,
+      "badge": "401459",
+      "name": "Vadym Kuzmynskyi",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1467,
+      "badge": "401467",
+      "name": "Pavliuk Ivan",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1490,
+      "badge": "401490",
+      "name": "Sajeda Rozba",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1489,
+      "badge": "401489",
+      "name": "Shewit Mekonen Abreha",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1582,
+      "badge": "401582",
+      "name": "Drachuk Yuliia",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1615,
+      "badge": "401615",
+      "name": "Iman EL Ouardi",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1613,
+      "badge": "401613",
+      "name": "Ameen Alhaza's",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1625,
+      "badge": "401625",
+      "name": "Marchenko Andrii",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1597,
+      "badge": "401597",
+      "name": "Aidan Young",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1643,
+      "badge": "401643",
+      "name": "Anna D. Taienchuk",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 1655,
+      "badge": "401655",
+      "name": "Sanjay Kumar",
+      "active": true,
+      "sundayEligible": false,
+      "monthlyLimit": 2,
+      "notes": ""
+    },
+    {
+      "id": 964,
+      "badge": "400964",
+      "name": "Levytskyi Yenheni",
+      "active": true,
+      "sundayEligible": true,
+      "monthlyLimit": 2,
+      "notes": ""
+    }
+  ]
+}

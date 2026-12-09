@@ -72,6 +72,10 @@ function applyTheme(t) {
     const doc = el("toolFrameInditex")?.contentDocument;
     if (doc?.body) doc.body.classList.toggle("light", t === "light");
   } catch (_) {}
+  try {
+    const doc = el("toolFrameSunday")?.contentDocument;
+    if (doc?.body) doc.body.classList.toggle("light", t === "light");
+  } catch (_) {}
 }
 
 function initTheme() {
@@ -1001,8 +1005,7 @@ const WORK_MODES = {
     { page: "feedback", space: "store", label: "📝 Feedback" },
     { page: "dreport", space: "store", label: "📋 Report" },
     { page: "reminder", space: "store", label: "🔔 Alert" },
-    null, // ── Reports / Schedule
-    { page: "schedule", space: "schedule", label: "📅 Schedule" },
+    { page: "sunday", space: "sunday", label: "☀️ Sunday" },
   ],
   me: [
     { page: "me-dash", space: "me", label: "💶 Salary" },
@@ -1024,7 +1027,7 @@ const SECTION_MAP = Object.values(WORK_MODES)
 
 function zaraGo(space, pageId) {
   const fInditex = el("toolFrameInditex");
-  const fSchedule = el("toolFrameSchedule");
+  const fSunday = el("toolFrameSunday");
   if (!fInditex) return;
 
   // ── Active pill ──
@@ -1032,20 +1035,26 @@ function zaraGo(space, pageId) {
     b.classList.toggle("active", b.dataset.page === pageId);
   });
 
-  if (space === "schedule") {
+  // Hide all, then show the right one
+  const hideAll = () => {
     fInditex.style.display = "none";
-    if (fSchedule) {
-      fSchedule.style.display = "block";
-      // Use getAttribute (not .src) — browsers may resolve .src to base URL for no-src iframes
-      if (!fSchedule.getAttribute("src") && fSchedule.dataset.src) {
-        fSchedule.src = fSchedule.dataset.src;
+    if (fSunday) fSunday.style.display = "none";
+  };
+
+  if (space === "sunday") {
+    hideAll();
+    if (fSunday) {
+      fSunday.style.display = "block";
+      if (!fSunday.getAttribute("src") && fSunday.dataset.src) {
+        fSunday.src = fSunday.dataset.src;
       }
     }
     return;
   }
 
+  hideAll();
   fInditex.style.display = "block";
-  if (fSchedule) fSchedule.style.display = "none";
+  if (fSunday) fSunday.style.display = "none";
 
   function navigate() {
     try {

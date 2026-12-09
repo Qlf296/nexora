@@ -1385,7 +1385,7 @@ body.light #assign-card .hub-asn-head{
     </div>
     <div id="pdf-empty">
       <div style="font-size:11px;color:var(--txt2);margin-bottom:10px;line-height:1.6">
-        Import the weekly planning PDF once. The staff working on the 📅 date selected at the top of any tab — and their Shift 1 / Shift 2 — are then filled in automatically, here and in the Schedule tab.
+        Import the weekly planning PDF once. The staff working on the 📅 date selected at the top of any tab — and their Shift 1 / Shift 2 — are then filled in automatically, here and in <b>Day Plan</b>. It also auto-links to <b>7 Days</b> for the rest-day check.
       </div>
       <button class="btn btn-p" onclick="pdfPickFile()">📄 Import Planning PDF</button>
       <div style="font-size:10px;color:var(--txt3);margin-top:7px;text-align:center">…or drop / paste a PDF here</div>
@@ -2024,22 +2024,24 @@ body.light #assign-card .hub-asn-head{
 ══════════════════════════════════════════ -->
 <div class="page" id="page-sevendays">
   <div class="sh">🛡 7 Days — rest-day guard</div>
-  <div class="card" style="font-size:11px;color:var(--txt2);line-height:1.6">
-    Load last week's and the new week's planning PDFs. The two are read as one
-    continuous 14-day period, so a run that starts on the old week and carries into
-    the new one is caught — that is exactly where a 7th consecutive day hides.
+  <div class="card" style="font-size:11px;color:var(--txt2);line-height:1.6;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <div style="flex:1;min-width:160px">
+      PDFs imported in <b>Team</b> are <b>automatically linked here</b> — no extra step needed.
+      Import both weeks in Team and the check runs instantly. You can also load PDFs directly below.
+    </div>
+    <button class="btn btn-g btn-sm" onclick="w7SyncFromTeam()" style="flex-shrink:0;white-space:nowrap;font-size:11px">⚡ Sync from Team</button>
   </div>
   <!-- Import slots -->
   <div class="g2" style="margin-bottom:12px">
     <div class="w7-slot" id="w7-slot-prev">
       <div style="font-size:10px;font-weight:800;color:var(--txt3);letter-spacing:.4px;margin-bottom:6px">◀ PREVIOUS WEEK</div>
-      <div id="w7-info-prev" style="font-size:11px;color:var(--txt2);line-height:1.5;margin-bottom:8px">No file</div>
-      <button class="btn btn-g btn-sm" onclick="w7Pick('prev')" style="width:100%;font-size:11px">📄 Load PDF</button>
+      <div id="w7-info-prev" style="font-size:11px;color:var(--txt2);line-height:1.5;margin-bottom:8px">No file loaded</div>
+      <button class="btn btn-g btn-sm" onclick="w7Pick('prev')" style="width:100%;font-size:11px">📄 Load PDF manually</button>
     </div>
     <div class="w7-slot" id="w7-slot-next">
       <div style="font-size:10px;font-weight:800;color:var(--txt3);letter-spacing:.4px;margin-bottom:6px">NEW WEEK ▶</div>
-      <div id="w7-info-next" style="font-size:11px;color:var(--txt2);line-height:1.5;margin-bottom:8px">No file</div>
-      <button class="btn btn-g btn-sm" onclick="w7Pick('next')" style="width:100%;font-size:11px">📄 Load PDF</button>
+      <div id="w7-info-next" style="font-size:11px;color:var(--txt2);line-height:1.5;margin-bottom:8px">No file loaded</div>
+      <button class="btn btn-g btn-sm" onclick="w7Pick('next')" style="width:100%;font-size:11px">📄 Load PDF manually</button>
     </div>
   </div>
   <input type="file" id="w7-file-input" accept="application/pdf,.pdf" style="display:none" onchange="w7FileChosen(this)">
@@ -5211,7 +5213,18 @@ async function pdfFileChosen(input) {
     renderRosterTags(); renderRosterEditList(); renderRosterClean();
     pdfSetLoading(false);
     renderPdfCard();
-    toast(`PDF loaded — ${plan.staff.length} employees, ${plan.days.length} days${added?` · ${added} new`:''} ✓`);
+    // ── Auto-link to 7 Days ──────────────────────────────────────────────
+    const autoSlot = w7AutoSlot(plan);
+    if (autoSlot) {
+      plan._fromTeam = true;
+      if (!S.week7) S.week7 = {};
+      S.week7[autoSlot] = plan;
+      persist();
+      w7SlotInfo('prev'); w7SlotInfo('next');
+      toast(`PDF loaded — ${plan.staff.length} employees, ${plan.days.length} days${added?` · ${added} new`:''} ✓ · ⚡ linked → 7 Days (${autoSlot === 'prev' ? 'previous' : 'new'} week)`);
+    } else {
+      toast(`PDF loaded — ${plan.staff.length} employees, ${plan.days.length} days${added?` · ${added} new`:''} ✓`);
+    }
     // Apply straight away if the currently selected date is inside the week.
     const key = ymd(planDate());
     if (plan.days.some(d => d.key === key)) applyPdfDay(key);
@@ -5243,8 +5256,35 @@ function pdfRemovePlan() {
   if (!_okPdfRemove) return askConfirm('Remove the imported PDF?',
     'Your roster, shifts and schedule stay untouched.', '🗑 Remove',
     () => { _okPdfRemove = 1; try { pdfRemovePlan(); } finally { _okPdfRemove = 0; } });
+  // Also clear any auto-linked 7 Days slots
+  ['prev','next'].forEach(k => {
+    if (S.week7 && S.week7[k] && S.week7[k]._fromTeam) delete S.week7[k];
+  });
   S.pdfPlan = null; S._pdfLastApplied = null;
-  persist(); renderPdfCard(); toast('PDF removed');
+  persist(); renderPdfCard(); w7SlotInfo('prev'); w7SlotInfo('next'); toast('PDF removed');
+}
+// ── 7 Days ↔ Team auto-link helpers ──────────────────────────────────────
+// Determine which 7 Days slot a plan belongs to: 'prev' if all days are
+// before this week's Monday, 'next' if any day falls on or after it.
+function w7AutoSlot(plan) {
+  if (!plan || !plan.days || !plan.days.length) return null;
+  const now = new Date();
+  const dow = now.getDay(); // 0=Sun
+  const toMon = dow === 0 ? -6 : 1 - dow;
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + toMon);
+  const monKey = ymd(mon);
+  return plan.days.some(d => d.key >= monKey) ? 'next' : 'prev';
+}
+// Manually sync current Team PDF to its 7 Days slot (called by the button).
+function w7SyncFromTeam() {
+  if (!S.pdfPlan) { toast('No PDF loaded in Team yet — import one there first'); return; }
+  const slot = w7AutoSlot(S.pdfPlan);
+  if (!slot) { toast('Could not determine week from PDF dates'); return; }
+  S.pdfPlan._fromTeam = true;
+  if (!S.week7) S.week7 = {};
+  S.week7[slot] = S.pdfPlan;
+  persist(); renderW7();
+  toast(`⚡ Team PDF linked → 7 Days (${slot === 'prev' ? 'previous' : 'new'} week)`);
 }
 function pdfToggleAuto() {
   S.pdfAutoApply = !S.pdfAutoApply;
@@ -5713,7 +5753,11 @@ function w7SlotInfo(slot) {
   }
   if (box) box.classList.add('filled');
   const f = plan.days[0], l = plan.days[plan.days.length - 1];
+  const teamBadge = plan._fromTeam
+    ? `<div style="font-size:10px;font-weight:700;color:var(--ok);margin-top:2px">⚡ Auto-linked from Team</div>`
+    : '';
   el.innerHTML = `<div style="font-weight:700;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${plan.fileName||'planning.pdf'}</div>
+    ${teamBadge}
     <div style="font-size:10px;color:var(--acc);margin-top:2px">${w7Short(f.key)} → ${w7Short(l.key)}</div>
     <div style="font-size:10px;color:var(--txt3)">${plan.staff.length} employees
       <span onclick="w7Remove('${slot}')" style="color:var(--dan);cursor:pointer;margin-left:6px">✕ remove</span></div>`;

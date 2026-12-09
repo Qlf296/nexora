@@ -1,0 +1,107 @@
+{
+  "_meta": {
+    "description": "Sunday attendance tracking for Zara Utrecht",
+    "version": "1.0",
+    "updatedAt": "2026-12-09T20:19:42.659Z"
+  },
+  "records": [
+    {
+      "id": "sun-1796845399702-gg5yj",
+      "employeeId": 795,
+      "date": "2026-12-07",
+      "status": "confirmed",
+      "source": "manual",
+      "uploadId": null,
+      "notes": "TL on duty",
+      "createdAt": "2026-12-09T19:43:19.702Z",
+      "updatedAt": "2026-12-09T19:43:19.702Z",
+      "employeeName": "Belkacem Halim"
+    },
+    {
+      "id": "sun-1796845399718-mc12d",
+      "employeeId": 248,
+      "date": "2026-12-07",
+      "status": "confirmed",
+      "source": "manual",
+      "uploadId": null,
+      "notes": "",
+      "createdAt": "2026-12-09T19:43:19.718Z",
+      "updatedAt": "2026-12-09T19:43:19.718Z",
+      "employeeName": "Storozhuk Natalia"
+    },
+    {
+      "id": "sun-1796845399729-qa70x",
+      "employeeId": 141,
+      "date": "2026-12-07",
+      "status": "cancelled",
+      "source": "manual",
+      "uploadId": null,
+      "notes": "sick",
+      "createdAt": "2026-12-09T19:43:19.729Z",
+      "updatedAt": "2026-12-09T19:43:19.729Z",
+      "employeeName": "Liutkin Oleksandr"
+    },
+    {
+      "id": "sun-1796847157415-0bywe",
+      "employeeId": 795,
+      "employeeName": "Belkacem Halim",
+      "date": "2026-12-14",
+      "status": "scheduled",
+      "source": "planner",
+      "uploadId": null,
+      "notes": "",
+      "createdAt": "2026-12-09T20:12:37.415Z",
+      "updatedAt": "2026-12-09T20:12:37.415Z"
+    },
+    {
+      "id": "sun-1796847157415-scio0",
+      "employeeId": 248,
+      "employeeName": "Storozhuk Natalia",
+      "date": "2026-12-14",
+      "status": "scheduled",
+      "source": "planner",
+      "uploadId": null,
+      "notes": "",
+      "createdAt": "2026-12-09T20:12:37.415Z",
+      "updatedAt": "2026-12-09T20:12:37.415Z"
+    },
+    {
+      "id": "sun-1796847582659-weh9l",
+      "employeeId": 795,
+      "employeeName": "Belkacem Halim",
+      "date": "2026-12-13",
+      "status": "scheduled",
+      "source": "planner",
+      "uploadId": null,
+      "notes": "",
+      "createdAt": "2026-12-09T20:19:42.659Z",
+      "updatedAt": "2026-12-09T20:19:42.659Z"
+    },
+    {
+      "id": "sun-1796847582659-yco64",
+      "employeeId": 248,
+      "employeeName": "Storozhuk Natalia",
+      "date": "2026-12-13",
+      "status": "scheduled",
+      "source": "planner",
+      "uploadId": null,
+      "notes": "",
+      "createdAt": "2026-12-09T20:19:42.659Z",
+      "updatedAt": "2026-12-09T20:19:42.659Z"
+    },
+    {
+      "id": "sun-1796847582659-ak7kf",
+      "employeeId": 141,
+      "employeeName": "Liutkin Oleksandr",
+      "date": "2026-12-13",
+      "status": "scheduled",
+      "source": "planner",
+      "uploadId": null,
+      "notes": "",
+      "createdAt": "2026-12-09T20:19:42.659Z",
+      "updatedAt": "2026-12-09T20:19:42.659Z"
+    }
+  ],
+  "uploads": [],
+  "manualCorrections": []
+}

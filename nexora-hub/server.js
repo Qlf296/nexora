@@ -63,6 +63,8 @@ const LITELLM_MASTER_KEY = process.env.LITELLM_MASTER_KEY || "sk-nexora-local-12
 const ZARA_STAFF_PATH = path.join(PUBLIC_DIR, "data", "zara-staff.json");
 const ZARA_WEEKLY_PATH = path.join(PUBLIC_DIR, "data", "zara-weekly.json");
 const ZARA_SCHED_PATH = path.join(PUBLIC_DIR, "data", "zara-schedules.json");
+const ZARA_SUN_EMP_PATH = path.join(PUBLIC_DIR, "data", "zara-sunday-employees.json");
+const ZARA_SUN_TRACK_PATH = path.join(PUBLIC_DIR, "data", "zara-sunday-tracking.json");
 
 // ---------------------------------------------------------------------------
 // In-memory router state (reset on restart — this is a status indicator for
@@ -346,6 +348,8 @@ function sendJSON(res, status, payload) {
 }
 
 function readBody(req) {
+  // Allow pre-parsed bodies (used by internal callers like handleSundayChat)
+  if (req._body !== undefined) return Promise.resolve(req._body);
   return new Promise((resolve, reject) => {
     let data = "";
     req.on("data", (chunk) => (data += chunk));
@@ -1199,6 +1203,496 @@ async function handleZaraChat(req, res) {
 }
 
 // ---------------------------------------------------------------------------
+// SUNDAY MANAGEMENT SYSTEM — handlers
+// ---------------------------------------------------------------------------
+
+/** GET /api/zara/sunday/auto-import?date=YYYY-MM-DD */
+async function handleSundayAutoImport(req, res, params) {
+  const date = params.get("date");
+  if (!date) return sendJSON(res, 400, { error: "?date= required" });
+
+  // Find Monday of the week containing this date
+  const d = new Date(date + "T12:00:00Z");
+  const dow = d.getUTCDay(); // 0=Sun
+  const offset = dow === 0 ? -6 : 1 - dow;
+  const monday = new Date(d);
+  monday.setUTCDate(d.getUTCDate() + offset);
+  const weekStart = monday.toISOString().split("T")[0];
+
+  // Read schedule + employee data
+  const schedData = await readJSON(ZARA_SCHED_PATH);
+  const empData = await readJSON(ZARA_SUN_EMP_PATH);
+  const staffRaw = await readJSON(ZARA_STAFF_PATH);
+  const allStaff = Array.isArray(staffRaw) ? staffRaw : staffRaw.staff || staffRaw.employees || [];
+
+  // Try to get the schedule for this week
+  // The schedules file keyed by week: { weeks: { "YYYY-MM-DD": { versions: [...] } } }
+  // OR it may be flat: { "YYYY-MM-DD": { versions: [...] } }
+  const weeksMap = schedData.weeks || schedData;
+  const weekEntry = weeksMap[weekStart];
+  if (!weekEntry) {
+    return sendJSON(res, 200, {
+      date,
+      weekStart,
+      found: [],
+      message: "No schedule found for week " + weekStart,
+    });
+  }
+
+  const versions = weekEntry.versions || [weekEntry];
+  const latest = versions[versions.length - 1];
+  const schedule = latest.schedule || {};
+
+  const found = [];
+  for (const [empIdStr, days] of Object.entries(schedule)) {
+    const dayData = days[date];
+    if (
+      !dayData ||
+      !dayData.shift ||
+      dayData.shift === "FREE" ||
+      dayData.shift === "OFF" ||
+      dayData.hours === 0
+    )
+      continue;
+    const empIdNum = Number(empIdStr);
+    const poolEmp = empData.employees.find((e) => e.id === empIdNum);
+    const staffEmp = allStaff.find((s) => s.id === empIdNum);
+    found.push({
+      employeeId: empIdNum,
+      employeeName: poolEmp?.name || staffEmp?.name || `#${empIdStr}`,
+      shift: dayData.shift,
+      hours: dayData.hours || 0,
+      inPool: !!poolEmp,
+      sundayEligible: poolEmp?.sundayEligible || staffEmp?.eligible_for_sunday || false,
+    });
+  }
+
+  return sendJSON(res, 200, { date, weekStart, found });
+}
+
+/** POST /api/zara/sunday/set-plan */
+async function handleSundaySetPlan(req, res) {
+  let body;
+  try {
+    body = JSON.parse((await readBody(req)) || "{}");
+  } catch {
+    body = {};
+  }
+  const { date, employeeIds } = body;
+  if (!date || !Array.isArray(employeeIds))
+    return sendJSON(res, 400, { error: "date and employeeIds[] required" });
+
+  const data = await readJSON(ZARA_SUN_TRACK_PATH);
+  const empData = await readJSON(ZARA_SUN_EMP_PATH);
+  const staffRaw = await readJSON(ZARA_STAFF_PATH);
+  const allStaff = Array.isArray(staffRaw) ? staffRaw : staffRaw.staff || staffRaw.employees || [];
+
+  // Remove old scheduled records for this date (keep confirmed/cancelled)
+  data.records = data.records.filter((r) => !(r.date === date && r.status === "scheduled"));
+
+  let created = 0;
+  for (const rawId of employeeIds) {
+    const empIdNum = Number(rawId);
+    const poolEmp = empData.employees.find((e) => e.id === empIdNum);
+    const staffEmp = allStaff.find((s) => s.id === empIdNum);
+    const empName = poolEmp?.name || staffEmp?.name || `#${rawId}`;
+    data.records.push({
+      id: `sun-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      employeeId: empIdNum,
+      employeeName: empName,
+      date,
+      status: "scheduled",
+      source: "planner",
+      uploadId: null,
+      notes: "",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    created++;
+  }
+
+  data._meta.updatedAt = new Date().toISOString();
+  await writeJSON(ZARA_SUN_TRACK_PATH, data);
+  return sendJSON(res, 200, { ok: true, date, created });
+}
+
+/** GET /api/zara/sunday/employees */
+async function handleSundayEmployeesGet(req, res) {
+  const data = await readJSON(ZARA_SUN_EMP_PATH);
+  return sendJSON(res, 200, data);
+}
+
+/** PATCH /api/zara/sunday/employees — update one or many employees */
+async function handleSundayEmployeesPatch(req, res) {
+  let body;
+  try {
+    body = JSON.parse((await readBody(req)) || "{}");
+  } catch {
+    body = {};
+  }
+  const data = await readJSON(ZARA_SUN_EMP_PATH);
+  const updates = Array.isArray(body) ? body : [body];
+  updates.forEach((upd) => {
+    const idx = data.employees.findIndex((e) => e.id === upd.id);
+    if (idx !== -1) Object.assign(data.employees[idx], upd);
+    else data.employees.push(upd);
+  });
+  data._meta.updatedAt = new Date().toISOString();
+  await writeJSON(ZARA_SUN_EMP_PATH, data);
+  return sendJSON(res, 200, { ok: true, employees: data.employees });
+}
+
+/** GET /api/zara/sunday/tracking?month=YYYY-MM */
+async function handleSundayTrackingGet(req, res, params) {
+  const data = await readJSON(ZARA_SUN_TRACK_PATH);
+  const month = params.get("month"); // e.g. "2026-12"
+  if (!month) return sendJSON(res, 200, data);
+  const filtered = {
+    ...data,
+    records: data.records.filter((r) => r.date && r.date.startsWith(month)),
+    uploads: data.uploads.filter(
+      (u) => u.weekStart && u.weekStart.startsWith(month.substring(0, 7)),
+    ),
+  };
+  return sendJSON(res, 200, filtered);
+}
+
+/** POST /api/zara/sunday/tracking — add or update a tracking record */
+async function handleSundayTrackingPost(req, res) {
+  let body;
+  try {
+    body = JSON.parse((await readBody(req)) || "{}");
+  } catch {
+    body = {};
+  }
+  const data = await readJSON(ZARA_SUN_TRACK_PATH);
+  const empData = await readJSON(ZARA_SUN_EMP_PATH);
+  const { employeeId, date, status, source, notes, uploadId } = body;
+  if (!employeeId || !date) return sendJSON(res, 400, { error: "employeeId and date required" });
+  // Resolve employee name for display
+  const empObj = empData.employees.find((e) => e.id === employeeId || e.id === Number(employeeId));
+  const employeeName = empObj ? empObj.name : String(employeeId);
+  // Prevent duplicates
+  const existing = data.records.find((r) => r.employeeId === employeeId && r.date === date);
+  if (existing) {
+    Object.assign(existing, {
+      status: status || existing.status,
+      notes: notes || existing.notes,
+      employeeName,
+      updatedAt: new Date().toISOString(),
+    });
+  } else {
+    data.records.push({
+      id: `sun-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      employeeId,
+      employeeName,
+      date,
+      status: status || "scheduled",
+      source: source || "manual",
+      uploadId: uploadId || null,
+      notes: notes || "",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  data._meta.updatedAt = new Date().toISOString();
+  await writeJSON(ZARA_SUN_TRACK_PATH, data);
+  return sendJSON(res, 200, { ok: true });
+}
+
+/** POST /api/zara/sunday/confirm — confirm or cancel attendance */
+async function handleSundayConfirm(req, res) {
+  let body;
+  try {
+    body = JSON.parse((await readBody(req)) || "{}");
+  } catch {
+    body = {};
+  }
+  const data = await readJSON(ZARA_SUN_TRACK_PATH);
+  const { employeeId, date, status, notes } = body; // status: "confirmed" | "cancelled" | "scheduled"
+  if (!employeeId || !date || !status)
+    return sendJSON(res, 400, { error: "employeeId, date, status required" });
+  const rec = data.records.find((r) => r.employeeId === employeeId && r.date === date);
+  if (!rec) return sendJSON(res, 404, { error: "Record not found — create it first" });
+  rec.status = status;
+  rec.notes = notes !== undefined ? notes : rec.notes;
+  rec.confirmedAt = new Date().toISOString();
+  rec.updatedAt = new Date().toISOString();
+  data._meta.updatedAt = new Date().toISOString();
+  await writeJSON(ZARA_SUN_TRACK_PATH, data);
+  return sendJSON(res, 200, { ok: true, record: rec });
+}
+
+/** GET /api/zara/sunday/dashboard — current month overview */
+async function handleSundayDashboard(req, res) {
+  const empData = await readJSON(ZARA_SUN_EMP_PATH);
+  const trackData = await readJSON(ZARA_SUN_TRACK_PATH);
+  const now = new Date();
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+  // All Sundays in current month
+  const sundays = getSundaysInMonth(now.getFullYear(), now.getMonth());
+
+  // Records for current month
+  const monthRecords = trackData.records.filter((r) => r.date && r.date.startsWith(monthKey));
+
+  const eligible = empData.employees.filter((e) => e.active && e.sundayEligible);
+  const summary = eligible.map((emp) => {
+    const empRecs = monthRecords.filter((r) => r.employeeId === emp.id);
+    const confirmed = empRecs.filter((r) => r.status === "confirmed").length;
+    const scheduled = empRecs.filter((r) => r.status === "scheduled").length;
+    const cancelled = empRecs.filter((r) => r.status === "cancelled").length;
+    const total = confirmed;
+    let colorStatus = "none"; // 0 Sundays
+    if (total >= 3) colorStatus = "over";
+    else if (total === 2) colorStatus = "limit";
+    else if (total === 1) colorStatus = "half";
+    return {
+      id: emp.id,
+      name: emp.name,
+      badge: emp.badge,
+      monthlyLimit: emp.monthlyLimit,
+      confirmed,
+      scheduled,
+      cancelled,
+      totalWorked: total,
+      colorStatus,
+      records: empRecs,
+    };
+  });
+
+  // Next Sunday
+  const nextSunday = getNextSunday();
+
+  return sendJSON(res, 200, {
+    month: monthKey,
+    sundays: sundays.map((d) => d.toISOString().split("T")[0]),
+    nextSunday: nextSunday.toISOString().split("T")[0],
+    eligible: summary,
+    totalEligible: eligible.length,
+    totalConfirmedThisMonth: summary.reduce((s, e) => s + e.confirmed, 0),
+    atLimit: summary.filter((e) => e.totalWorked >= e.monthlyLimit).length,
+    needsAssignment: summary.filter((e) => e.totalWorked === 0).length,
+  });
+}
+
+/** GET /api/zara/sunday/reports?month=YYYY-MM&range=1|3|12 */
+async function handleSundayReports(req, res, params) {
+  const empData = await readJSON(ZARA_SUN_EMP_PATH);
+  const trackData = await readJSON(ZARA_SUN_TRACK_PATH);
+  const month =
+    params.get("month") ||
+    (() => {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`;
+    })();
+  const range = parseInt(params.get("range") || "1", 10); // months back
+  const eligible = empData.employees.filter((e) => e.active && e.sundayEligible);
+
+  const months = [];
+  const [yr, mo] = month.split("-").map(Number);
+  for (let i = 0; i < range; i++) {
+    let m = mo - i;
+    let y = yr;
+    while (m < 1) {
+      m += 12;
+      y--;
+    }
+    months.push(`${y}-${String(m).padStart(2, "0")}`);
+  }
+
+  const report = months.map((mKey) => {
+    const sundays = getSundaysInMonth(
+      ...mKey
+        .split("-")
+        .map(Number)
+        .map((v, i) => (i === 1 ? v - 1 : v)),
+    );
+    const monthRecs = trackData.records.filter((r) => r.date && r.date.startsWith(mKey));
+    const rows = eligible.map((emp) => {
+      const byDay = {};
+      sundays.forEach((sd) => {
+        const dateStr = sd.toISOString().split("T")[0];
+        const rec = monthRecs.find((r) => r.employeeId === emp.id && r.date === dateStr);
+        byDay[dateStr] = rec ? rec.status : null;
+      });
+      const worked = Object.values(byDay).filter((s) => s === "confirmed").length;
+      return { id: emp.id, name: emp.name, byDay, worked, monthlyLimit: emp.monthlyLimit };
+    });
+    return { month: mKey, sundays: sundays.map((d) => d.toISOString().split("T")[0]), rows };
+  });
+
+  return sendJSON(res, 200, { report, eligible: eligible.length });
+}
+
+/** POST /api/zara/sunday/upload-parse — receive parsed data from client Excel parsing */
+async function handleSundayUploadParse(req, res) {
+  let body;
+  try {
+    body = JSON.parse((await readBody(req)) || "{}");
+  } catch {
+    body = {};
+  }
+  const { filename, weekStart, sundayDate, detectedEmployees, unmatchedNames } = body;
+  if (!weekStart || !sundayDate)
+    return sendJSON(res, 400, { error: "weekStart and sundayDate required" });
+
+  const empData = await readJSON(ZARA_SUN_EMP_PATH);
+  const trackData = await readJSON(ZARA_SUN_TRACK_PATH);
+
+  const uploadId = `upload-${Date.now()}`;
+  const matched = [];
+  const unmatched = unmatchedNames || [];
+
+  (detectedEmployees || []).forEach((name) => {
+    const emp = fuzzyMatchEmployee(name, empData.employees);
+    if (emp) matched.push({ employeeId: emp.id, employeeName: emp.name, originalName: name });
+    else unmatched.push(name);
+  });
+
+  // Auto-create scheduled records for matched employees
+  matched.forEach((m) => {
+    const existing = trackData.records.find(
+      (r) => r.employeeId === m.employeeId && r.date === sundayDate,
+    );
+    if (!existing) {
+      trackData.records.push({
+        id: `sun-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        employeeId: m.employeeId,
+        employeeName: m.employeeName,
+        date: sundayDate,
+        weekStart,
+        status: "scheduled",
+        source: "excel_upload",
+        uploadId,
+        notes: "",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  });
+
+  trackData.uploads.push({
+    id: uploadId,
+    filename: filename || "schedule.xlsx",
+    uploadedAt: new Date().toISOString(),
+    weekStart,
+    sundayDate,
+    detectedCount: (detectedEmployees || []).length,
+    matchedCount: matched.length,
+    unmatchedCount: unmatched.length,
+    matched,
+    unmatched,
+  });
+
+  trackData._meta.updatedAt = new Date().toISOString();
+  await writeJSON(ZARA_SUN_TRACK_PATH, trackData);
+  return sendJSON(res, 200, { ok: true, uploadId, matched, unmatched });
+}
+
+/** POST /api/zara/sunday/chat */
+async function handleSundayChat(req, res) {
+  let body;
+  try {
+    body = JSON.parse((await readBody(req)) || "{}");
+  } catch {
+    body = {};
+  }
+  const empData = await readJSON(ZARA_SUN_EMP_PATH);
+  const trackData = await readJSON(ZARA_SUN_TRACK_PATH);
+  const now = new Date();
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const monthRecs = trackData.records.filter((r) => r.date && r.date.startsWith(monthKey));
+  const eligible = empData.employees.filter((e) => e.active && e.sundayEligible);
+
+  const summaryLines = eligible
+    .map((emp) => {
+      const confirmed = monthRecs.filter(
+        (r) => r.employeeId === emp.id && r.status === "confirmed",
+      ).length;
+      const scheduled = monthRecs.filter(
+        (r) => r.employeeId === emp.id && r.status === "scheduled",
+      ).length;
+      return `${emp.name}: ${confirmed} confirmed, ${scheduled} scheduled (limit: ${emp.monthlyLimit}/month)`;
+    })
+    .join("\n");
+
+  const systemPrompt = `You are NEXORA's Sunday Workforce Assistant for Zara Utrecht.
+You help the manager track, plan and optimize Sunday shifts.
+Sunday shifts pay 150% — only eligible employees rotate through them fairly.
+Today: ${now.toISOString().split("T")[0]}. Current month: ${monthKey}.
+
+CURRENT SUNDAY DATA (${monthKey}):
+${summaryLines}
+
+TOTAL ELIGIBLE EMPLOYEES: ${eligible.length}
+RECORDS THIS MONTH: ${monthRecs.length}
+
+Rules:
+- Each eligible employee has a monthly limit (default: 2 Sundays/month)
+- Status: "scheduled" = planned, "confirmed" = actually worked, "cancelled" = did not work
+- Always base answers on the real data above. Never invent attendance records.
+- If asked for recommendations, suggest fair distribution respecting limits.
+- Be concise, professional, and data-driven.`;
+
+  const chatPayload = JSON.stringify({
+    messages: [
+      { role: "system", content: systemPrompt },
+      ...(body.messages || [{ role: "user", content: body.message }]),
+    ],
+    tier: "auto",
+  });
+  const fakeReq = {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    _body: chatPayload,
+  };
+  return handleChat(fakeReq, res);
+}
+
+// Sunday helpers
+function getSundaysInMonth(year, month) {
+  // month: 0-based
+  const sundays = [];
+  const d = new Date(year, month, 1);
+  while (d.getMonth() === month) {
+    if (d.getDay() === 0) sundays.push(new Date(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return sundays;
+}
+function getNextSunday() {
+  const d = new Date();
+  d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7));
+  return d;
+}
+function fuzzyMatchEmployee(name, employees) {
+  const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
+  const target = norm(name);
+  // Exact match first
+  let found = employees.find((e) => norm(e.name) === target);
+  if (found) return found;
+  // Partial match (all words of target appear in employee name or vice versa)
+  found = employees.find((e) => {
+    const en = norm(e.name);
+    return (
+      en.includes(target) ||
+      target.includes(en) ||
+      target.split("").every((c, i, a) => en.includes(a.slice(Math.max(0, i - 1), i + 2)))
+    );
+  });
+  if (found) return found;
+  // Last name match
+  const parts = name.trim().split(/\s+/);
+  for (const part of parts) {
+    if (part.length < 3) continue;
+    found = employees.find((e) => norm(e.name).includes(norm(part)));
+    if (found) return found;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 const server = http.createServer(async (req, res) => {
@@ -1262,6 +1756,37 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/api/zara/chat" && req.method === "POST") {
       return await handleZaraChat(req, res);
+    }
+
+    // ── Sunday Management System ────────────────────────────────────────────
+    if (url.pathname === "/api/zara/sunday/auto-import" && req.method === "GET") {
+      return await handleSundayAutoImport(req, res, url.searchParams);
+    }
+    if (url.pathname === "/api/zara/sunday/set-plan" && req.method === "POST") {
+      return await handleSundaySetPlan(req, res);
+    }
+    if (url.pathname === "/api/zara/sunday/employees") {
+      if (req.method === "GET") return await handleSundayEmployeesGet(req, res);
+      if (req.method === "PATCH") return await handleSundayEmployeesPatch(req, res);
+    }
+    if (url.pathname === "/api/zara/sunday/tracking") {
+      if (req.method === "GET") return await handleSundayTrackingGet(req, res, url.searchParams);
+      if (req.method === "POST") return await handleSundayTrackingPost(req, res);
+    }
+    if (url.pathname === "/api/zara/sunday/confirm" && req.method === "POST") {
+      return await handleSundayConfirm(req, res);
+    }
+    if (url.pathname === "/api/zara/sunday/dashboard") {
+      return await handleSundayDashboard(req, res);
+    }
+    if (url.pathname === "/api/zara/sunday/reports") {
+      return await handleSundayReports(req, res, url.searchParams);
+    }
+    if (url.pathname === "/api/zara/sunday/upload-parse" && req.method === "POST") {
+      return await handleSundayUploadParse(req, res);
+    }
+    if (url.pathname === "/api/zara/sunday/chat" && req.method === "POST") {
+      return await handleSundayChat(req, res);
     }
 
     return serveStatic(req, res);

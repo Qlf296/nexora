@@ -25,7 +25,31 @@
     <button class="menu-btn" id="menuBtn" aria-label="Menu">
       <span></span><span></span><span></span>
     </button>
-    <span class="brand-dot pulse"></span>
+    <svg width="32" height="32" viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
+      <defs>
+        <linearGradient id="nb-g1" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#6C47FF"/>
+          <stop offset="100%" stop-color="#00C6FF"/>
+        </linearGradient>
+        <linearGradient id="nb-g2" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#18102e"/>
+          <stop offset="100%" stop-color="#0b0820"/>
+        </linearGradient>
+        <linearGradient id="nb-g3" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#8B6FFF"/>
+          <stop offset="100%" stop-color="#38D9FF"/>
+        </linearGradient>
+      </defs>
+      <circle cx="45" cy="45" r="40" fill="url(#nb-g2)"/>
+      <circle cx="45" cy="45" r="40" fill="none" stroke="url(#nb-g1)" stroke-width="3.5"/>
+      <line x1="25" y1="20" x2="25" y2="70" stroke="white" stroke-width="8.5" stroke-linecap="round"/>
+      <line x1="65" y1="20" x2="65" y2="70" stroke="white" stroke-width="8.5" stroke-linecap="round"/>
+      <line x1="25" y1="20" x2="65" y2="70" stroke="url(#nb-g3)" stroke-width="5.5" stroke-linecap="round"/>
+      <circle cx="25" cy="20" r="5.5" fill="white"/>
+      <circle cx="65" cy="20" r="5.5" fill="#38D9FF"/>
+      <circle cx="25" cy="70" r="5.5" fill="#8B6FFF"/>
+      <circle cx="65" cy="70" r="5.5" fill="white"/>
+    </svg>
     <div>
       <div class="nav-title">NEXORA</div>
       <div class="nav-sub">Personal AI OS</div>
@@ -47,7 +71,37 @@
 <aside class="sidebar" id="sidebar">
 
   <div class="sidebar-brand">
-    <span class="brand-dot pulse"></span>
+    <svg width="46" height="46" viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
+      <defs>
+        <linearGradient id="sb-g1" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#6C47FF"/>
+          <stop offset="100%" stop-color="#00C6FF"/>
+        </linearGradient>
+        <linearGradient id="sb-g2" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#18102e"/>
+          <stop offset="100%" stop-color="#0b0820"/>
+        </linearGradient>
+        <linearGradient id="sb-g3" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#8B6FFF"/>
+          <stop offset="100%" stop-color="#38D9FF"/>
+        </linearGradient>
+      </defs>
+      <!-- Background -->
+      <circle cx="45" cy="45" r="40" fill="url(#sb-g2)"/>
+      <!-- Gradient ring -->
+      <circle cx="45" cy="45" r="40" fill="none" stroke="url(#sb-g1)" stroke-width="3.5"/>
+      <!-- N — left pillar -->
+      <line x1="25" y1="20" x2="25" y2="70" stroke="white" stroke-width="8.5" stroke-linecap="round"/>
+      <!-- N — right pillar -->
+      <line x1="65" y1="20" x2="65" y2="70" stroke="white" stroke-width="8.5" stroke-linecap="round"/>
+      <!-- N — gradient diagonal -->
+      <line x1="25" y1="20" x2="65" y2="70" stroke="url(#sb-g3)" stroke-width="5.5" stroke-linecap="round"/>
+      <!-- Nodes -->
+      <circle cx="25" cy="20" r="5.5" fill="white"/>
+      <circle cx="65" cy="20" r="5.5" fill="#38D9FF"/>
+      <circle cx="25" cy="70" r="5.5" fill="#8B6FFF"/>
+      <circle cx="65" cy="70" r="5.5" fill="white"/>
+    </svg>
     <div>
       <div class="sidebar-name">NEXORA</div>
       <div class="sidebar-sub">Personal AI OS</div>
@@ -368,8 +422,8 @@
       <button class="wf-exit-btn" id="wfExitBtn" title="Quitter plein écran" aria-label="Exit fullscreen">✕ NEXORA</button>
       <iframe id="toolFrameInditex" class="zara-iframe" title="ZARA Logistics Hub"
               src="/tools/inditex-logistic.html" allow="clipboard-write"></iframe>
-      <iframe id="toolFrameSchedule" class="zara-iframe" title="Schedule — Team"
-              data-src="/tools/schedule-team.html" style="display:none" allow="clipboard-write"></iframe>
+      <iframe id="toolFrameSunday" class="zara-iframe" title="Sunday Manager"
+              data-src="/tools/sunday-manager.html" style="display:none" allow="clipboard-write"></iframe>
     </div>
 
   </div>

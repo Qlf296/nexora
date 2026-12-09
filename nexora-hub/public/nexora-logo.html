@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NEXORA Logo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #060810; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; gap: 60px; font-family: system-ui; padding: 60px 40px; }
+  .label { font-size: 11px; letter-spacing: 3px; color: #444; text-transform: uppercase; margin-bottom: 16px; text-align: center; }
+  .variant { display: flex; flex-direction: column; align-items: center; }
+  .on-dark { background: #060810; padding: 48px 64px; border-radius: 20px; }
+  .on-light { background: #f4f6ff; padding: 48px 64px; border-radius: 20px; }
+  .on-purple { background: linear-gradient(135deg, #2D1B69 0%, #1A0F3C 100%); padding: 48px 64px; border-radius: 20px; }
+  .icon-only { display: flex; gap: 40px; align-items: center; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════ DARK VERSION ═══════════════════════════ -->
+<div class="variant">
+  <div class="label">Primary · Dark</div>
+  <div class="on-dark">
+    <svg xmlns="http://www.w3.org/2000/svg" width="380" height="90" viewBox="0 0 380 90">
+      <defs>
+        <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#6C47FF"/>
+          <stop offset="100%" stop-color="#00C6FF"/>
+        </linearGradient>
+        <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1a1035"/>
+          <stop offset="100%" stop-color="#0d0920"/>
+        </linearGradient>
+        <linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#8B6FFF"/>
+          <stop offset="100%" stop-color="#38D9FF"/>
+        </linearGradient>
+        <filter id="glow1">
+          <feGaussianBlur stdDeviation="2.5" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="softglow">
+          <feGaussianBlur stdDeviation="6" result="blur"/>
+          <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+        </filter>
+        <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#6C47FF" stop-opacity="0.18"/>
+          <stop offset="100%" stop-color="#6C47FF" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- ── ICON ── -->
+      <!-- Halo -->
+      <circle cx="45" cy="45" r="45" fill="url(#halo)"/>
+      <!-- Background circle -->
+      <circle cx="45" cy="45" r="38" fill="url(#g2)"/>
+      <!-- Gradient ring with 2px stroke -->
+      <circle cx="45" cy="45" r="38" fill="none" stroke="url(#g1)" stroke-width="2.5"/>
+
+      <!-- Subtle hex grid dots inside circle (decoration) -->
+      <circle cx="45" cy="22" r="1.5" fill="#6C47FF" opacity="0.4"/>
+      <circle cx="62" cy="31" r="1.5" fill="#00C6FF" opacity="0.3"/>
+      <circle cx="62" cy="59" r="1.5" fill="#6C47FF" opacity="0.3"/>
+      <circle cx="45" cy="68" r="1.5" fill="#00C6FF" opacity="0.4"/>
+      <circle cx="28" cy="59" r="1.5" fill="#6C47FF" opacity="0.3"/>
+      <circle cx="28" cy="31" r="1.5" fill="#00C6FF" opacity="0.3"/>
+
+      <!-- N mark — left pillar -->
+      <line x1="23" y1="22" x2="23" y2="68" stroke="white" stroke-width="7" stroke-linecap="round" filter="url(#glow1)"/>
+      <!-- N mark — right pillar -->
+      <line x1="67" y1="22" x2="67" y2="68" stroke="white" stroke-width="7" stroke-linecap="round" filter="url(#glow1)"/>
+      <!-- N mark — diagonal (gradient, thinner) -->
+      <line x1="23" y1="22" x2="67" y2="68" stroke="url(#g3)" stroke-width="4.5" stroke-linecap="round" filter="url(#glow1)"/>
+
+      <!-- Endpoint nodes -->
+      <circle cx="23" cy="22" r="4.5" fill="white" filter="url(#glow1)"/>
+      <circle cx="67" cy="22" r="4.5" fill="#38D9FF" filter="url(#glow1)"/>
+      <circle cx="23" cy="68" r="4.5" fill="#8B6FFF" filter="url(#glow1)"/>
+      <circle cx="67" cy="68" r="4.5" fill="white" filter="url(#glow1)"/>
+
+      <!-- ── WORDMARK ── -->
+      <!-- NEXORA -->
+      <text x="104" y="54" font-family="'SF Pro Display','Helvetica Neue',Arial,sans-serif"
+        font-size="38" font-weight="800" fill="white" letter-spacing="4">NEXORA</text>
+      <!-- Tagline -->
+      <text x="106" y="70" font-family="'SF Pro Display','Helvetica Neue',Arial,sans-serif"
+        font-size="9.5" font-weight="500" fill="#6C47FF" letter-spacing="5.5">PERSONAL AI OS</text>
+    </svg>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ LIGHT VERSION ═══════════════════════════ -->
+<div class="variant">
+  <div class="label">Light Background</div>
+  <div class="on-light">
+    <svg xmlns="http://www.w3.org/2000/svg" width="380" height="90" viewBox="0 0 380 90">
+      <defs>
+        <linearGradient id="lg1" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#6C47FF"/>
+          <stop offset="100%" stop-color="#00C6FF"/>
+        </linearGradient>
+        <linearGradient id="lg2" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#2D1B69"/>
+          <stop offset="100%" stop-color="#1a1035"/>
+        </linearGradient>
+        <linearGradient id="lg3" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#8B6FFF"/>
+          <stop offset="100%" stop-color="#38D9FF"/>
+        </linearGradient>
+        <filter id="glow2">
+          <feGaussianBlur stdDeviation="2" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <circle cx="45" cy="45" r="38" fill="url(#lg2)"/>
+      <circle cx="45" cy="45" r="38" fill="none" stroke="url(#lg1)" stroke-width="2.5"/>
+      <circle cx="45" cy="22" r="1.5" fill="#8B6FFF" opacity="0.5"/>
+      <circle cx="62" cy="31" r="1.5" fill="#38D9FF" opacity="0.4"/>
+      <circle cx="62" cy="59" r="1.5" fill="#8B6FFF" opacity="0.4"/>
+      <circle cx="45" cy="68" r="1.5" fill="#38D9FF" opacity="0.5"/>
+      <circle cx="28" cy="59" r="1.5" fill="#8B6FFF" opacity="0.4"/>
+      <circle cx="28" cy="31" r="1.5" fill="#38D9FF" opacity="0.4"/>
+      <line x1="23" y1="22" x2="23" y2="68" stroke="white" stroke-width="7" stroke-linecap="round"/>
+      <line x1="67" y1="22" x2="67" y2="68" stroke="white" stroke-width="7" stroke-linecap="round"/>
+      <line x1="23" y1="22" x2="67" y2="68" stroke="url(#lg3)" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="23" cy="22" r="4.5" fill="white"/>
+      <circle cx="67" cy="22" r="4.5" fill="#38D9FF"/>
+      <circle cx="23" cy="68" r="4.5" fill="#8B6FFF"/>
+      <circle cx="67" cy="68" r="4.5" fill="white"/>
+      <text x="104" y="54" font-family="'SF Pro Display','Helvetica Neue',Arial,sans-serif"
+        font-size="38" font-weight="800" fill="#0D0F1F" letter-spacing="4">NEXORA</text>
+      <text x="106" y="70" font-family="'SF Pro Display','Helvetica Neue',Arial,sans-serif"
+        font-size="9.5" font-weight="500" fill="#6C47FF" letter-spacing="5.5">PERSONAL AI OS</text>
+    </svg>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ PURPLE GRADIENT ═══════════════════════════ -->
+<div class="variant">
+  <div class="label">Purple Gradient</div>
+  <div class="on-purple">
+    <svg xmlns="http://www.w3.org/2000/svg" width="380" height="90" viewBox="0 0 380 90">
+      <defs>
+        <linearGradient id="pg1" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#A78BFF"/>
+          <stop offset="100%" stop-color="#38D9FF"/>
+        </linearGradient>
+        <linearGradient id="pg2" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="rgba(255,255,255,0.1)"/>
+          <stop offset="100%" stop-color="rgba(255,255,255,0.03)"/>
+        </linearGradient>
+        <filter id="glow3">
+          <feGaussianBlur stdDeviation="2.5" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <circle cx="45" cy="45" r="38" fill="url(#pg2)"/>
+      <circle cx="45" cy="45" r="38" fill="none" stroke="url(#pg1)" stroke-width="2.5"/>
+      <circle cx="45" cy="22" r="1.5" fill="white" opacity="0.4"/>
+      <circle cx="62" cy="31" r="1.5" fill="#38D9FF" opacity="0.5"/>
+      <circle cx="62" cy="59" r="1.5" fill="white" opacity="0.4"/>
+      <circle cx="45" cy="68" r="1.5" fill="#38D9FF" opacity="0.5"/>
+      <circle cx="28" cy="59" r="1.5" fill="white" opacity="0.4"/>
+      <circle cx="28" cy="31" r="1.5" fill="#38D9FF" opacity="0.5"/>
+      <line x1="23" y1="22" x2="23" y2="68" stroke="white" stroke-width="7" stroke-linecap="round" filter="url(#glow3)"/>
+      <line x1="67" y1="22" x2="67" y2="68" stroke="white" stroke-width="7" stroke-linecap="round" filter="url(#glow3)"/>
+      <line x1="23" y1="22" x2="67" y2="68" stroke="url(#pg1)" stroke-width="4.5" stroke-linecap="round" filter="url(#glow3)"/>
+      <circle cx="23" cy="22" r="4.5" fill="white" filter="url(#glow3)"/>
+      <circle cx="67" cy="22" r="4.5" fill="#38D9FF" filter="url(#glow3)"/>
+      <circle cx="23" cy="68" r="4.5" fill="#A78BFF" filter="url(#glow3)"/>
+      <circle cx="67" cy="68" r="4.5" fill="white" filter="url(#glow3)"/>
+      <text x="104" y="54" font-family="'SF Pro Display','Helvetica Neue',Arial,sans-serif"
+        font-size="38" font-weight="800" fill="white" letter-spacing="4">NEXORA</text>
+      <text x="106" y="70" font-family="'SF Pro Display','Helvetica Neue',Arial,sans-serif"
+        font-size="9.5" font-weight="600" fill="#A78BFF" letter-spacing="5.5">PERSONAL AI OS</text>
+    </svg>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ ICON ONLY — 3 SIZES ═══════════════════════════ -->
+<div class="variant">
+  <div class="label">Icon Mark — 3 Sizes</div>
+  <div class="on-dark" style="display:flex; gap:48px; align-items:center">
+
+    <!-- Large 96px -->
+    <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 90 90">
+      <defs>
+        <linearGradient id="i1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6C47FF"/><stop offset="100%" stop-color="#00C6FF"/></linearGradient>
+        <linearGradient id="i2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1a1035"/><stop offset="100%" stop-color="#0d0920"/></linearGradient>
+        <linearGradient id="i3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8B6FFF"/><stop offset="100%" stop-color="#38D9FF"/></linearGradient>
+        <filter id="ig1"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <radialGradient id="ih1" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#6C47FF" stop-opacity="0.2"/><stop offset="100%" stop-color="#6C47FF" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="45" cy="45" r="45" fill="url(#ih1)"/>
+      <circle cx="45" cy="45" r="38" fill="url(#i2)"/>
+      <circle cx="45" cy="45" r="38" fill="none" stroke="url(#i1)" stroke-width="2.5"/>
+      <circle cx="45" cy="22" r="1.5" fill="#6C47FF" opacity="0.5"/>
+      <circle cx="62" cy="31" r="1.5" fill="#00C6FF" opacity="0.4"/>
+      <circle cx="62" cy="59" r="1.5" fill="#6C47FF" opacity="0.4"/>
+      <circle cx="45" cy="68" r="1.5" fill="#00C6FF" opacity="0.5"/>
+      <circle cx="28" cy="59" r="1.5" fill="#6C47FF" opacity="0.4"/>
+      <circle cx="28" cy="31" r="1.5" fill="#00C6FF" opacity="0.4"/>
+      <line x1="23" y1="22" x2="23" y2="68" stroke="white" stroke-width="7" stroke-linecap="round" filter="url(#ig1)"/>
+      <line x1="67" y1="22" x2="67" y2="68" stroke="white" stroke-width="7" stroke-linecap="round" filter="url(#ig1)"/>
+      <line x1="23" y1="22" x2="67" y2="68" stroke="url(#i3)" stroke-width="4.5" stroke-linecap="round" filter="url(#ig1)"/>
+      <circle cx="23" cy="22" r="4.5" fill="white" filter="url(#ig1)"/>
+      <circle cx="67" cy="22" r="4.5" fill="#38D9FF" filter="url(#ig1)"/>
+      <circle cx="23" cy="68" r="4.5" fill="#8B6FFF" filter="url(#ig1)"/>
+      <circle cx="67" cy="68" r="4.5" fill="white" filter="url(#ig1)"/>
+    </svg>
+
+    <!-- Medium 48px -->
+    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 90 90">
+      <defs>
+        <linearGradient id="m1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6C47FF"/><stop offset="100%" stop-color="#00C6FF"/></linearGradient>
+        <linearGradient id="m2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1a1035"/><stop offset="100%" stop-color="#0d0920"/></linearGradient>
+        <linearGradient id="m3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8B6FFF"/><stop offset="100%" stop-color="#38D9FF"/></linearGradient>
+      </defs>
+      <circle cx="45" cy="45" r="38" fill="url(#m2)"/>
+      <circle cx="45" cy="45" r="38" fill="none" stroke="url(#m1)" stroke-width="3"/>
+      <line x1="23" y1="22" x2="23" y2="68" stroke="white" stroke-width="7" stroke-linecap="round"/>
+      <line x1="67" y1="22" x2="67" y2="68" stroke="white" stroke-width="7" stroke-linecap="round"/>
+      <line x1="23" y1="22" x2="67" y2="68" stroke="url(#m3)" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="23" cy="22" r="4.5" fill="white"/>
+      <circle cx="67" cy="22" r="4.5" fill="#38D9FF"/>
+      <circle cx="23" cy="68" r="4.5" fill="#8B6FFF"/>
+      <circle cx="67" cy="68" r="4.5" fill="white"/>
+    </svg>
+
+    <!-- Small 24px -->
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 90 90">
+      <defs>
+        <linearGradient id="s1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6C47FF"/><stop offset="100%" stop-color="#00C6FF"/></linearGradient>
+        <linearGradient id="s2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1a1035"/><stop offset="100%" stop-color="#0d0920"/></linearGradient>
+        <linearGradient id="s3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8B6FFF"/><stop offset="100%" stop-color="#38D9FF"/></linearGradient>
+      </defs>
+      <circle cx="45" cy="45" r="38" fill="url(#s2)"/>
+      <circle cx="45" cy="45" r="38" fill="none" stroke="url(#s1)" stroke-width="4"/>
+      <line x1="23" y1="22" x2="23" y2="68" stroke="white" stroke-width="8" stroke-linecap="round"/>
+      <line x1="67" y1="22" x2="67" y2="68" stroke="white" stroke-width="8" stroke-linecap="round"/>
+      <line x1="23" y1="22" x2="67" y2="68" stroke="url(#s3)" stroke-width="6" stroke-linecap="round"/>
+    </svg>
+  </div>
+</div>
+
+</body>
+</html>
