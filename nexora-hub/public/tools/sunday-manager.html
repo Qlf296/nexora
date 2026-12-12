@@ -1487,15 +1487,26 @@ async function importSchedulePDF(evt) {
 
     const { schedule, weekStart, empCount } = parseZaraPDF(allItems);
 
+    // Store parsed schedule globally so the manual-save button can access it
+    window._pendingPDFSchedule = schedule;
+    window._pendingPDFFilename = file.name;
+
     if (!weekStart) {
       info.style.color = 'var(--wrn)';
-      info.innerHTML = `⚠️ Semaine non détectée automatiquement dans le PDF.<br>
-        <input id="pdf-week-manual" type="text" placeholder="Saisir lundi: 2026-12-14"
-          style="margin-top:6px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--txt);font-size:12px;width:180px;">
-        <button onclick="savePDFSchedule(${JSON.stringify(schedule).replace(/"/g,'&quot;')}, document.getElementById('pdf-week-manual').value)"
+      info.style.background = 'rgba(251,191,36,0.08)';
+      info.style.borderColor = 'rgba(251,191,36,0.3)';
+      const empMsg = Object.keys(schedule).length > 0
+        ? ` (${Object.keys(schedule).length} employés détectés)`
+        : ' — aucun badge 400XXX trouvé dans le PDF';
+      info.innerHTML = `⚠️ Semaine non détectée automatiquement${empMsg}.<br>
+        <span style="color:var(--txt2);font-size:11.5px;">Choisis n'importe quel jour de la semaine du planning :</span><br>
+        <input id="pdf-week-manual" type="date"
+          style="margin-top:6px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--txt);font-size:12px;">
+        <button id="pdf-manual-save-btn"
           style="margin-left:6px;padding:4px 10px;border-radius:6px;border:none;background:var(--acc);color:#fff;font-size:12px;cursor:pointer;">
-          Sauvegarder
+          💾 Sauvegarder
         </button>`;
+      document.getElementById('pdf-manual-save-btn').addEventListener('click', savePDFScheduleManual);
       return;
     }
 
@@ -1509,11 +1520,56 @@ async function importSchedulePDF(evt) {
   }
 }
 
-async function savePDFSchedule(schedule, weekStart) {
-  if (!weekStart || !/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) {
-    toast('Format date invalide. Ex: 2026-12-14', 'err'); return;
+async function savePDFScheduleManual() {
+  const dateVal = document.getElementById('pdf-week-manual')?.value;
+  if (!dateVal || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+    toast('Choisis une date dans le calendrier', 'err'); return;
   }
-  await savePDFScheduleData(schedule, weekStart, 'manual');
+  // Compute Monday of the selected week
+  const d = new Date(dateVal + 'T12:00:00Z');
+  const dow = d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+  const monday = d.toISOString().slice(0, 10);
+
+  const schedule = window._pendingPDFSchedule || {};
+  const filename = window._pendingPDFFilename || 'manual';
+
+  // Remap schedule keys to new week dates
+  const remapped = remapScheduleToWeek(schedule, monday);
+  await savePDFScheduleData(remapped, monday, filename);
+}
+
+function remapScheduleToWeek(schedule, monday) {
+  // Rebuild weekDays array for the target week
+  const targetDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + i);
+    return d.toISOString().slice(0, 10);
+  });
+
+  const remapped = {};
+  for (const [empId, days] of Object.entries(schedule)) {
+    const srcDays = Object.values(days);
+    remapped[empId] = {};
+    // If schedule has the right dates already, keep them; otherwise remap by position
+    const srcKeys = Object.keys(days);
+    const alreadyMapped = srcKeys.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(srcKeys[0]);
+    if (alreadyMapped) {
+      // Reorder positionally to target week
+      srcDays.forEach((dayData, i) => {
+        if (targetDays[i]) remapped[empId][targetDays[i]] = dayData;
+      });
+    } else {
+      targetDays.forEach((td, i) => {
+        remapped[empId][td] = srcDays[i] || { shift: 'FREE', start: '', end: '', hours: 0 };
+      });
+    }
+    // Fill any missing days as FREE
+    for (const td of targetDays) {
+      if (!remapped[empId][td]) remapped[empId][td] = { shift: 'FREE', start: '', end: '', hours: 0 };
+    }
+  }
+  return remapped;
 }
 
 async function savePDFScheduleData(schedule, weekStart, filename) {
@@ -1602,12 +1658,59 @@ function parseZaraPDF(items) {
   // Auto-detect week start from date strings in PDF
   let weekStart = null;
   const allText = items.map(i => i.str).join(' ');
-  const dateParts = [...allText.matchAll(/(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2,4})/g)];
-  if (dateParts.length >= 2) {
-    for (const dp of dateParts) {
+  const curYear = new Date().getUTCFullYear();
+
+  // Try DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY first
+  const fullDateParts = [...allText.matchAll(/(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2,4})/g)];
+  if (fullDateParts.length >= 1) {
+    for (const dp of fullDateParts) {
       const [_, dd, mm, yy] = dp;
       const yr = yy.length <= 2 ? '20' + yy : yy;
+      const yr_n = parseInt(yr), mm_n = parseInt(mm), dd_n = parseInt(dd);
+      if (mm_n < 1 || mm_n > 12 || dd_n < 1 || dd_n > 31) continue;
       const candidate = new Date(`${yr}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}T00:00:00Z`);
+      if (isNaN(candidate.getTime())) continue;
+      const dow = candidate.getUTCDay();
+      candidate.setUTCDate(candidate.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+      weekStart = candidate.toISOString().slice(0, 10);
+      break;
+    }
+  }
+
+  // If no full date, try DD/MM or DD-MM (without year) — infer current/next year
+  if (!weekStart) {
+    const shortParts = [...allText.matchAll(/\b(\d{1,2})[\/\-\.](\d{1,2})\b/g)];
+    for (const sp of shortParts) {
+      const dd = parseInt(sp[1]), mm = parseInt(sp[2]);
+      if (mm < 1 || mm > 12 || dd < 1 || dd > 31) continue;
+      // Try current year first, then next year
+      for (const yr of [curYear, curYear + 1]) {
+        const candidate = new Date(`${yr}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}T00:00:00Z`);
+        if (isNaN(candidate.getTime())) continue;
+        const dow = candidate.getUTCDay();
+        candidate.setUTCDate(candidate.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+        weekStart = candidate.toISOString().slice(0, 10);
+        break;
+      }
+      if (weekStart) break;
+    }
+  }
+
+  // If still no date, try month name + day number (e.g., "30 november" or "november 30")
+  if (!weekStart) {
+    const MONTHS = {
+      jan:1, feb:2, mrt:3, mar:3, apr:4, mei:5, may:5, jun:6, jul:7,
+      aug:8, sep:9, okt:10, oct:10, nov:11, dec:12,
+      januari:1, februari:2, maart:3, april:4, juni:6, juli:7,
+      augustus:8, september:9, oktober:10, november:11, december:12
+    };
+    const monthRe = /(\d{1,2})\s+([a-z]+)|([a-z]+)\s+(\d{1,2})/gi;
+    for (const m of allText.matchAll(monthRe)) {
+      const dd = parseInt(m[1] || m[4]);
+      const monthStr = (m[2] || m[3] || '').toLowerCase().slice(0, 3);
+      const mm = MONTHS[monthStr] || MONTHS[(m[2] || m[3] || '').toLowerCase()];
+      if (!mm || isNaN(dd) || dd < 1 || dd > 31) continue;
+      const candidate = new Date(`${curYear}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}T00:00:00Z`);
       if (isNaN(candidate.getTime())) continue;
       const dow = candidate.getUTCDay();
       candidate.setUTCDate(candidate.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
