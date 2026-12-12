@@ -747,12 +747,17 @@ td.clickable:hover { opacity: 0.75; }
     <div class="planner-counter" id="pl-counter"><strong>0</strong> selected</div>
   </div>
 
-  <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; align-items:center;">
+  <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
     <button class="btn btn-secondary btn-sm" id="pl-auto-import-btn">
       <div class="spinner" id="pl-import-spinner" style="display:none;"></div>
       ⚡ Auto-import from schedule
     </button>
-    <button class="btn btn-secondary btn-sm" id="pl-clear-btn">✕ Clear selection</button>
+    <button class="btn btn-secondary btn-sm" id="pl-pdf-import-btn" title="Upload a Zara weekly PDF to import the full week schedule">
+      <div class="spinner" id="pl-pdf-spinner" style="display:none;"></div>
+      📂 Import PDF Schedule
+    </button>
+    <input type="file" id="pdf-schedule-input" accept=".pdf" style="display:none" onchange="importSchedulePDF(event)">
+    <button class="btn btn-secondary btn-sm" id="pl-clear-btn">✕ Clear</button>
     <button class="btn btn-primary" id="pl-save-btn" style="margin-left:auto;">
       <div class="spinner" id="pl-save-spinner" style="display:none;"></div>
       💾 Save Sunday Plan
@@ -1398,17 +1403,23 @@ document.getElementById('pl-auto-import-btn').addEventListener('click', async ()
     const found = data.found || [];
     if (found.length === 0) {
       info.style.display = '';
-      info.textContent = data.message || `No shifts found in schedule for ${state.plannerDate} (week starting ${data.weekStart})`;
+      info.style.background = 'rgba(251,191,36,0.08)';
+      info.style.borderColor = 'rgba(251,191,36,0.3)';
+      info.style.color = 'var(--wrn)';
+      info.innerHTML = `⚠️ Aucun planning trouvé pour la semaine du <strong>${data.weekStart}</strong>.<br>
+        <span style="color:var(--txt2)">Clique sur <strong>📂 Import PDF Schedule</strong> pour importer le PDF UTRECHT de cette semaine, ou sélectionne manuellement les employés ci-dessous.</span>`;
     } else {
-      // Pre-select found employees (merge with existing selections)
+      info.style.background = 'rgba(67,214,228,0.08)';
+      info.style.borderColor = 'rgba(67,214,228,0.3)';
+      info.style.color = 'var(--sky)';
       for (const f of found) {
         state.plannerSelected.add(Number(f.employeeId));
       }
       renderPlannerCards();
       updatePlannerCounter();
       info.style.display = '';
-      info.innerHTML = `Found <strong>${found.length}</strong> employee(s) with shifts on ${fmtDate(state.plannerDate)} in the schedule. They have been pre-selected — review and save.`;
-      toast(`Auto-imported ${found.length} employee(s) from schedule`, 'ok');
+      info.innerHTML = `Trouvé <strong>${found.length}</strong> employé(s) avec des shifts le ${fmtDate(state.plannerDate)}. Vérifiez et sauvegardez.`;
+      toast(`Auto-import: ${found.length} employé(s) présélectionné(s)`, 'ok');
     }
   } catch (e) {
     toast('Auto-import failed: ' + e.message, 'err');
@@ -1417,6 +1428,252 @@ document.getElementById('pl-auto-import-btn').addEventListener('click', async ()
     spinner.style.display = 'none';
   }
 });
+
+// PDF Schedule Import
+document.getElementById('pl-pdf-import-btn').addEventListener('click', () => {
+  document.getElementById('pdf-schedule-input').click();
+});
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+async function importSchedulePDF(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  evt.target.value = '';
+
+  const btn = document.getElementById('pl-pdf-import-btn');
+  const spinner = document.getElementById('pl-pdf-spinner');
+  const info = document.getElementById('pl-import-info');
+  btn.disabled = true;
+  spinner.style.display = '';
+  info.style.display = '';
+  info.style.background = 'rgba(67,214,228,0.08)';
+  info.style.borderColor = 'rgba(67,214,228,0.3)';
+  info.style.color = 'var(--sky)';
+  info.textContent = '📄 Chargement du parser PDF…';
+
+  try {
+    if (!window.pdfjsLib) {
+      await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    }
+
+    info.textContent = `📖 Lecture du PDF "${file.name}"…`;
+    const ab = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+
+    // Extract text items with positions from all pages
+    const allItems = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const vp = page.getViewport({ scale: 1 });
+      const content = await page.getTextContent();
+      for (const item of content.items) {
+        if (!item.str.trim()) continue;
+        const tx = pdfjsLib.Util.transform(vp.transform, item.transform);
+        allItems.push({ str: item.str.trim(), x: Math.round(tx[4]), y: Math.round(tx[5]), page: p });
+      }
+    }
+
+    info.textContent = `📊 Analyse de ${allItems.length} éléments texte…`;
+
+    const { schedule, weekStart, empCount } = parseZaraPDF(allItems);
+
+    if (!weekStart) {
+      info.style.color = 'var(--wrn)';
+      info.innerHTML = `⚠️ Semaine non détectée automatiquement dans le PDF.<br>
+        <input id="pdf-week-manual" type="text" placeholder="Saisir lundi: 2026-12-14"
+          style="margin-top:6px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--txt);font-size:12px;width:180px;">
+        <button onclick="savePDFSchedule(${JSON.stringify(schedule).replace(/"/g,'&quot;')}, document.getElementById('pdf-week-manual').value)"
+          style="margin-left:6px;padding:4px 10px;border-radius:6px;border:none;background:var(--acc);color:#fff;font-size:12px;cursor:pointer;">
+          Sauvegarder
+        </button>`;
+      return;
+    }
+
+    await savePDFScheduleData(schedule, weekStart, file.name);
+  } catch (e) {
+    info.style.color = 'var(--dan)';
+    info.textContent = '❌ Erreur: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+  }
+}
+
+async function savePDFSchedule(schedule, weekStart) {
+  if (!weekStart || !/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) {
+    toast('Format date invalide. Ex: 2026-12-14', 'err'); return;
+  }
+  await savePDFScheduleData(schedule, weekStart, 'manual');
+}
+
+async function savePDFScheduleData(schedule, weekStart, filename) {
+  const info = document.getElementById('pl-import-info');
+  const empCount = Object.keys(schedule).length;
+
+  if (empCount === 0) {
+    info.style.color = 'var(--wrn)';
+    info.textContent = `⚠️ Aucun employé détecté dans le PDF. Vérifiez le format (badges 400XXX requis).`;
+    return;
+  }
+
+  info.textContent = `💾 Sauvegarde de ${empCount} employés pour la semaine ${weekStart}…`;
+
+  const r = await fetch('/api/zara/schedule', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      week: weekStart,
+      label: `PDF: ${String(filename).replace('.pdf','').slice(0,30)}`,
+      schedule
+    })
+  });
+  const data = await r.json();
+
+  if (data.ok) {
+    info.style.color = 'var(--ok)';
+    info.style.background = 'rgba(52,211,153,0.08)';
+    info.style.borderColor = 'rgba(52,211,153,0.3)';
+    const sundayOfWeek = new Date(weekStart + 'T00:00:00Z');
+    sundayOfWeek.setUTCDate(sundayOfWeek.getUTCDate() + 6);
+    const sundayStr = sundayOfWeek.toISOString().slice(0,10);
+    info.innerHTML = `✅ Planning importé: semaine du <strong>${weekStart}</strong> (${empCount} employés).<br>
+      <button onclick="quickAutoImport('${sundayStr}')"
+        style="margin-top:6px;padding:4px 12px;border-radius:6px;border:none;background:var(--acc);color:#fff;font-size:12px;cursor:pointer;">
+        ⚡ Auto-import pour dimanche ${fmtDate(sundayStr)}
+      </button>`;
+    toast(`Planning PDF importé: ${weekStart} (${empCount} employés)`, 'ok');
+  } else {
+    info.style.color = 'var(--dan)';
+    info.textContent = '❌ Sauvegarde échouée: ' + (data.error || '');
+  }
+}
+
+async function quickAutoImport(date) {
+  state.plannerDate = date;
+  updatePlannerLabel();
+  await reloadPlannerSelections();
+  document.getElementById('pl-auto-import-btn').click();
+}
+
+function parseZaraPDF(items) {
+  // Group text items into rows by Y position
+  const ROW_THRESHOLD = 4;
+  const rows = [];
+  for (const item of items.sort((a, b) => b.y - a.y || a.x - b.x)) {
+    let row = rows.find(r => Math.abs(r.y - item.y) < ROW_THRESHOLD);
+    if (!row) { row = { y: item.y, items: [] }; rows.push(row); }
+    row.items.push(item);
+  }
+  rows.sort((a, b) => b.y - a.y);
+  rows.forEach(r => r.items.sort((a, b) => a.x - b.x));
+
+  // Find header row (Mon-Sun or Dutch/French day names)
+  const DAY_MAP = {
+    mo:0, di:1, mi:2, do:3, vr:4, za:5, zo:6,  // Dutch
+    ma:0, tu:1, we:2, th:3, fr:4, sa:5, su:6,   // English short
+    mon:0, tue:1, wed:2, thu:3, fri:4, sat:5, sun:6,
+    lun:0, mar:1, mer:2, jeu:3, ven:4, sam:5, dim:6  // French
+  };
+
+  let dayColumns = {}; // dayIndex → x
+  let headerRow = null;
+  for (const row of rows) {
+    let hits = 0;
+    for (const item of row.items) {
+      const lc = item.str.toLowerCase().replace(/[.,:;]/g, '');
+      if (DAY_MAP[lc] !== undefined) {
+        hits++;
+        dayColumns[DAY_MAP[lc]] = item.x;
+      }
+    }
+    if (hits >= 5) { headerRow = row; break; }
+  }
+
+  // Auto-detect week start from date strings in PDF
+  let weekStart = null;
+  const allText = items.map(i => i.str).join(' ');
+  const dateParts = [...allText.matchAll(/(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2,4})/g)];
+  if (dateParts.length >= 2) {
+    for (const dp of dateParts) {
+      const [_, dd, mm, yy] = dp;
+      const yr = yy.length <= 2 ? '20' + yy : yy;
+      const candidate = new Date(`${yr}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}T00:00:00Z`);
+      if (isNaN(candidate.getTime())) continue;
+      const dow = candidate.getUTCDay();
+      candidate.setUTCDate(candidate.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+      weekStart = candidate.toISOString().slice(0, 10);
+      break;
+    }
+  }
+
+  // Build weekDays array
+  const weekDays = weekStart ? Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + i);
+    return d.toISOString().slice(0, 10);
+  }) : [];
+
+  // Parse employee rows
+  const schedule = {};
+  const badgeRe = /\b4000?(\d{3,4})\b/;
+  const timeRe = /(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/g;
+
+  for (const row of rows) {
+    if (row === headerRow) continue;
+    const rowStr = row.items.map(i => i.str).join(' ');
+    const badge = rowStr.match(badgeRe);
+    if (!badge) continue;
+
+    const empId = parseInt(badge[1]);
+    schedule[empId] = {};
+
+    // Init all days as FREE
+    for (const day of weekDays) {
+      schedule[empId][day] = { shift: 'FREE', start: '', end: '', hours: 0 };
+    }
+
+    // Match each time range to a day column
+    for (const item of row.items) {
+      const matches = [...item.str.matchAll(timeRe)];
+      if (!matches.length) continue;
+
+      let targetDay = null;
+      if (Object.keys(dayColumns).length > 0) {
+        // Find closest day column by X position
+        let minDist = Infinity;
+        for (const [di, cx] of Object.entries(dayColumns)) {
+          const dist = Math.abs(item.x - cx);
+          if (dist < minDist) { minDist = dist; targetDay = parseInt(di); }
+        }
+      } else {
+        // Fallback: sequential order
+        const usedDays = Object.values(schedule[empId]).filter(v => v.shift !== 'FREE').length;
+        targetDay = usedDays < 7 ? usedDays : null;
+      }
+
+      if (targetDay === null || !weekDays[targetDay]) continue;
+      const [sh, sm] = matches[0][1].split(':').map(Number);
+      const [eh, em] = matches[0][2].split(':').map(Number);
+      const hours = Math.max(0, ((eh * 60 + em) - (sh * 60 + sm)) / 60);
+      schedule[empId][weekDays[targetDay]] = {
+        shift: matches[0][0].replace(/\s/g, ''),
+        start: matches[0][1], end: matches[0][2], hours
+      };
+    }
+  }
+
+  return { schedule, weekStart, empCount: Object.keys(schedule).length };
+}
 
 // Clear selection
 document.getElementById('pl-clear-btn').addEventListener('click', () => {
