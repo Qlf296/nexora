@@ -208,6 +208,9 @@ function onPageEnter(pageId) {
     case "page-work":
       renderWork();
       break;
+    case "page-ops":
+      renderOpsManager();
+      break;
     case "page-life":
       renderLife();
       break;
@@ -231,6 +234,17 @@ el("refreshIntel")?.addEventListener("click", renderIntel);
 el("refreshFin")?.addEventListener("click", renderFinance);
 el("refreshWork")?.addEventListener("click", renderWork);
 el("refreshLife")?.addEventListener("click", renderLife);
+
+// ── Ops Manager iframe lazy-load ──────────────────────────────────────────
+function renderOpsManager() {
+  const frame = document.getElementById("opsManagerFrame");
+  if (!frame) return;
+  if (!frame.src || frame.src === window.location.href) {
+    frame.src = frame.dataset.src || "/tools/ops-manager.html";
+  }
+  frame.style.display = "";
+}
+
 el("refreshAudit")?.addEventListener("click", renderAuditLog);
 
 // ══ ROUTER PILL ═════════════════════════════════════════════════════════

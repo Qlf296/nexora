@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operations Manager — NEXORA</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F6F7FB;--bg2:#ECEEF5;--bg3:rgba(255,255,255,.85);--surface:rgba(255,255,255,.9);
+  --acc:#6558F5;--acc2:#7B6FF7;--acc3:rgba(101,88,245,.11);
+  --ok:#10B981;--wrn:#F59E0B;--dan:#EF4444;--info:#3B82F6;
+  --txt:#151827;--txt2:#687086;--txt3:#9AA7BC;
+  --border:#E7E9F0;--border2:#D4D8E8;--radius:12px;--tr:.18s ease;
+  --shadow:0 2px 12px rgba(21,24,39,.07);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0B1020;--bg2:#0E1628;--bg3:rgba(255,255,255,.045);--surface:rgba(255,255,255,.06);
+    --acc:#8B83FF;--acc2:#A09CFF;--acc3:rgba(139,131,255,.14);
+    --txt:#F4F6FC;--txt2:#9AA7BC;--txt3:#526078;
+    --border:#26334A;--border2:#1E2D45;
+    --shadow:0 2px 16px rgba(0,0,0,.35);
+  }
+}
+html,body{height:100%;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--txt);font-size:14px;line-height:1.5}
+
+/* ── Layout ── */
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:200px;min-width:200px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:12px 0}
+.sidebar-header{padding:14px 16px 10px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.sidebar-title{font-size:13px;font-weight:700;color:var(--acc);letter-spacing:.03em;text-transform:uppercase}
+.sidebar-sub{font-size:11px;color:var(--txt3);margin-top:1px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 16px;cursor:pointer;border-radius:8px;margin:0 6px 2px;font-size:13px;color:var(--txt2);transition:var(--tr);user-select:none}
+.nav-item:hover{background:var(--acc3);color:var(--txt)}
+.nav-item.active{background:var(--acc3);color:var(--acc);font-weight:600}
+.nav-item .ni{font-size:16px;width:20px;text-align:center}
+.main{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:0}
+
+/* ── Page sections ── */
+.page-section{display:none}.page-section.active{display:block}
+
+/* ── Header ── */
+.page-header{margin-bottom:20px}
+.page-title{font-size:22px;font-weight:700;color:var(--txt)}
+.page-subtitle{font-size:13px;color:var(--txt2);margin-top:2px}
+
+/* ── Cards / Grid ── */
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+@media(max-width:900px){.grid-4{grid-template-columns:repeat(2,1fr)}.grid-3{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.grid-4,.grid-3,.grid-2{grid-template-columns:1fr}.sidebar{width:60px;min-width:60px}.nav-item span.nav-label{display:none}}
+
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.stat-val{font-size:28px;font-weight:700;line-height:1}
+.stat-lbl{font-size:12px;color:var(--txt2);margin-top:4px}
+.stat-card.ok .stat-val{color:var(--ok)}
+.stat-card.wrn .stat-val{color:var(--wrn)}
+.stat-card.dan .stat-val{color:var(--dan)}
+.stat-card.acc .stat-val{color:var(--acc)}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.card-title{font-size:14px;font-weight:600;margin-bottom:12px;color:var(--txt)}
+.card + .card{margin-top:16px}
+
+/* ── Status badges ── */
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.04em}
+.badge-NORMAL{background:rgba(16,185,129,.12);color:#059669}
+.badge-ATTENTION{background:rgba(245,158,11,.12);color:#D97706}
+.badge-WARNING{background:rgba(245,158,11,.18);color:#B45309}
+.badge-CRITICAL{background:rgba(239,68,68,.14);color:#DC2626}
+.badge-INTERVENTION{background:rgba(239,68,68,.22);color:#B91C1C}
+.badge-OPEN{background:rgba(59,130,246,.12);color:#2563EB}
+.badge-IN_PROGRESS{background:rgba(245,158,11,.12);color:#D97706}
+.badge-WAITING{background:rgba(107,114,128,.12);color:#6B7280}
+.badge-RESOLVED,.badge-CLOSED,.badge-DONE{background:rgba(16,185,129,.12);color:#059669}
+.badge-CANCELLED{background:rgba(107,114,128,.1);color:#9CA3AF}
+.badge-LOW{background:rgba(107,114,128,.1);color:#6B7280}
+.badge-MEDIUM{background:rgba(59,130,246,.12);color:#3B82F6}
+.badge-HIGH{background:rgba(245,158,11,.14);color:#D97706}
+
+/* ── Tables ── */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 14px;font-size:11px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border);background:var(--bg2)}
+td{padding:10px 14px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--acc3)}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;border:none;font-size:13px;font-weight:500;cursor:pointer;transition:var(--tr);font-family:inherit}
+.btn-primary{background:var(--acc);color:#fff}.btn-primary:hover{background:var(--acc2)}
+.btn-secondary{background:var(--bg2);color:var(--txt);border:1px solid var(--border)}.btn-secondary:hover{background:var(--border)}
+.btn-danger{background:rgba(239,68,68,.1);color:var(--dan);border:1px solid rgba(239,68,68,.2)}.btn-danger:hover{background:rgba(239,68,68,.18)}
+.btn-sm{padding:5px 10px;font-size:12px;border-radius:6px}
+.btn-xs{padding:3px 8px;font-size:11px;border-radius:5px}
+.btn-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+
+/* ── Forms ── */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid.cols-3{grid-template-columns:1fr 1fr 1fr}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group.full{grid-column:1/-1}
+label{font-size:12px;font-weight:500;color:var(--txt2)}
+input,select,textarea{padding:8px 11px;border:1px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--txt);font-size:13px;font-family:inherit;width:100%;transition:var(--tr)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc3)}
+textarea{resize:vertical;min-height:80px}
+
+/* ── Modal / Drawer ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--bg);border-radius:16px;padding:24px;width:min(560px,95vw);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);transform:translateY(10px);transition:transform .2s}
+.modal-overlay.open .modal{transform:translateY(0)}
+.modal-title{font-size:17px;font-weight:700;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+
+/* ── Delivery Calculator ── */
+.calc-result{background:var(--acc3);border:1px solid rgba(101,88,245,.2);border-radius:var(--radius);padding:16px;margin-top:16px}
+.calc-result.risk-HIGH{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.3)}
+.calc-result.risk-CRITICAL{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.3)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.calc-item{text-align:center}
+.calc-num{font-size:26px;font-weight:700;color:var(--acc)}
+.calc-num.ok{color:var(--ok)}.calc-num.wrn{color:var(--wrn)}.calc-num.dan{color:var(--dan)}
+.calc-lbl{font-size:11px;color:var(--txt2);margin-top:2px}
+
+/* ── Store card ── */
+.store-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:var(--tr);position:relative}
+.store-card:hover{box-shadow:var(--shadow);border-color:var(--acc2)}
+.store-card.main-store{border-left:3px solid var(--acc)}
+.store-name{font-size:15px;font-weight:600}
+.store-code{font-size:11px;color:var(--txt3);font-family:monospace;margin-top:2px}
+.store-meta{margin-top:10px;font-size:12px;color:var(--txt2);display:flex;flex-direction:column;gap:4px}
+.store-actions{display:flex;gap:6px;margin-top:12px}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
+.dot-NORMAL{background:var(--ok)}.dot-ATTENTION{background:#F59E0B}.dot-WARNING{background:#D97706}
+.dot-CRITICAL{background:var(--dan)}.dot-INTERVENTION{background:#991B1B}
+
+/* ── Problem / Action row ── */
+.item-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.item-row:last-child{border-bottom:none}
+.item-row-title{flex:1;font-size:13px;font-weight:500}
+.item-row-meta{font-size:11px;color:var(--txt3)}
+
+/* ── Empty state ── */
+.empty{text-align:center;padding:40px 20px;color:var(--txt3)}
+.empty-ic{font-size:40px;margin-bottom:10px}
+.empty-msg{font-size:14px}
+
+/* ── Toast ── */
+.toast-container{position:fixed;bottom:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 16px;border-radius:10px;font-size:13px;font-weight:500;animation:toastIn .2s ease;box-shadow:0 4px 20px rgba(0,0,0,.18)}
+.toast.ok{background:var(--ok);color:#fff}
+.toast.err{background:var(--dan);color:#fff}
+.toast.info{background:var(--acc);color:#fff}
+@keyframes toastIn{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+
+/* ── Visit report ── */
+.report-block{background:var(--bg2);border-radius:10px;padding:14px;margin-bottom:12px}
+.report-label{font-size:11px;font-weight:600;color:var(--txt3);text-transform:uppercase;margin-bottom:6px}
+.report-content{font-size:13px;white-space:pre-wrap}
+
+/* ── Priority badge for dashboard ── */
+.priority-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);align-items:flex-start}
+.priority-item:last-child{border-bottom:none}
+.priority-num{width:22px;height:22px;border-radius:50%;background:var(--dan);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.priority-num.p2{background:var(--wrn)}.priority-num.p3{background:var(--info)}
+.priority-body{flex:1}
+.priority-title{font-size:13px;font-weight:600}
+.priority-desc{font-size:12px;color:var(--txt2);margin-top:2px}
+
+/* ── Delivery history list ── */
+.del-row{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
+.del-row:last-child{border-bottom:none}
+
+/* ── Section tabs ── */
+.section-tabs{display:flex;gap:4px;margin-bottom:16px;background:var(--bg2);padding:4px;border-radius:10px;width:fit-content}
+.stab{padding:6px 14px;border-radius:7px;font-size:13px;cursor:pointer;color:var(--txt2);transition:var(--tr)}
+.stab.active{background:var(--surface);color:var(--acc);font-weight:600;box-shadow:var(--shadow)}
+.stab-pane{display:none}.stab-pane.active{display:block}
+</style>
+</head>
+<body>
+
+<div class="app">
+<!-- ── Sidebar ── -->
+<nav class="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-title">Ops Manager</div>
+    <div class="sidebar-sub">Regional Operations</div>
+  </div>
+  <div class="nav-item active" data-nav="dashboard"><span class="ni">🗺</span><span class="nav-label">Dashboard</span></div>
+  <div class="nav-item" data-nav="stores"><span class="ni">🏬</span><span class="nav-label">Stores</span></div>
+  <div class="nav-item" data-nav="deliveries"><span class="ni">📦</span><span class="nav-label">Deliveries</span></div>
+  <div class="nav-item" data-nav="problems"><span class="ni">⚠️</span><span class="nav-label">Problems</span></div>
+  <div class="nav-item" data-nav="actions"><span class="ni">✅</span><span class="nav-label">Actions</span></div>
+  <div class="nav-item" data-nav="team"><span class="ni">👥</span><span class="nav-label">Team Leaders</span></div>
+  <div class="nav-item" data-nav="visits"><span class="ni">🚗</span><span class="nav-label">Visits</span></div>
+  <div class="nav-item" data-nav="myday"><span class="ni">📅</span><span class="nav-label">My Day</span></div>
+</nav>
+
+<!-- ── Main content ── -->
+<main class="main">
+
+<!-- ══ DASHBOARD ══════════════════════════════════════════════════════════ -->
+<section class="page-section active" id="sec-dashboard">
+  <div class="page-header">
+    <div class="page-title">Executive Dashboard</div>
+    <div class="page-subtitle" id="dash-updated">Loading…</div>
+  </div>
+
+  <div class="grid-4" id="dash-stats"></div>
+
+  <div class="grid-2">
+    <div>
+      <!-- Store Status -->
+      <div class="card">
+        <div class="card-title">Store Status</div>
+        <div id="dash-stores-list"><div class="empty"><div class="empty-msg">Loading stores…</div></div></div>
+      </div>
+      <!-- Priority alerts -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-title">Priority Alerts</div>
+        <div id="dash-priorities"><div class="empty"><div class="empty-msg">No alerts</div></div></div>
+      </div>
+    </div>
+    <div>
+      <!-- Upcoming deliveries -->
+      <div class="card">
+        <div class="card-title">Upcoming Deliveries (7 days)</div>
+        <div id="dash-deliveries"><div class="empty"><div class="empty-msg">No deliveries scheduled</div></div></div>
+      </div>
+      <!-- Overdue actions -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-title">Actions en retard</div>
+        <div id="dash-overdue"><div class="empty"><div class="empty-msg">Aucune action en retard</div></div></div>
+      </div>
+      <!-- Upcoming visits -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-title">Visites planifiées</div>
+        <div id="dash-visits"><div class="empty"><div class="empty-msg">Aucune visite planifiée</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ STORES ══════════════════════════════════════════════════════════════ -->
+<section class="page-section" id="sec-stores">
+  <div class="page-header">
+    <div class="page-title">Store Management</div>
+    <div class="page-subtitle">Manage your regional store portfolio</div>
+  </div>
+  <div class="btn-toolbar">
+    <button class="btn btn-primary" onclick="openStoreModal()">+ Add Store</button>
+    <button class="btn btn-secondary" onclick="loadStores()">↺ Refresh</button>
+  </div>
+  <div id="stores-grid" class="grid-3"></div>
+</section>
+
+<!-- ══ DELIVERIES ══════════════════════════════════════════════════════════ -->
+<section class="page-section" id="sec-deliveries">
+  <div class="page-header">
+    <div class="page-title">Delivery Management</div>
+    <div class="page-subtitle">Calculate staffing and track deliveries</div>
+  </div>
+
+  <div class="section-tabs">
+    <div class="stab active" data-stab="calc">🧮 Calculator</div>
+    <div class="stab" data-stab="history">📋 History</div>
+  </div>
+
+  <div class="stab-pane active" id="stab-calc">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Delivery Staffing Calculator</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Store</label>
+            <select id="calc-store"></select>
+          </div>
+          <div class="form-group">
+            <label>Delivery Date</label>
+            <input type="date" id="calc-date">
+          </div>
+          <div class="form-group">
+            <label>Total Units (pieces)</label>
+            <input type="number" id="calc-units" placeholder="e.g. 2400" min="0">
+          </div>
+          <div class="form-group">
+            <label>Productivity (units/hour/person)</label>
+            <input type="number" id="calc-prod" placeholder="80" value="80" min="1">
+          </div>
+          <div class="form-group">
+            <label>Processing Start Time</label>
+            <input type="time" id="calc-start" value="07:00">
+          </div>
+          <div class="form-group">
+            <label>Store Opening Time</label>
+            <input type="time" id="calc-open" value="10:00">
+          </div>
+          <div class="form-group">
+            <label>Employees Available</label>
+            <input type="number" id="calc-emps" placeholder="0" min="0">
+          </div>
+          <div class="form-group">
+            <label>Arrival Time</label>
+            <input type="time" id="calc-arrival" value="05:00">
+          </div>
+          <div class="form-group full">
+            <label>Notes</label>
+            <input type="text" id="calc-notes" placeholder="Optional notes…">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <button class="btn btn-primary" onclick="runCalc()">Calculate</button>
+          <button class="btn btn-secondary" onclick="saveDelivery()">💾 Save Delivery</button>
+        </div>
+
+        <div class="calc-result" id="calc-result" style="display:none">
+          <div style="font-weight:600;margin-bottom:4px">Calculation Result</div>
+          <div class="calc-grid">
+            <div class="calc-item"><div class="calc-num" id="cr-window">—</div><div class="calc-lbl">Processing Window (h)</div></div>
+            <div class="calc-item"><div class="calc-num" id="cr-hours">—</div><div class="calc-lbl">Required Work-hours</div></div>
+            <div class="calc-item"><div class="calc-num" id="cr-emps">—</div><div class="calc-lbl">Employees Needed</div></div>
+          </div>
+          <div class="calc-grid" style="margin-top:8px">
+            <div class="calc-item"><div class="calc-num" id="cr-surplus">—</div><div class="calc-lbl">Surplus / Shortage (h)</div></div>
+            <div class="calc-item"><div class="calc-num" id="cr-risk">—</div><div class="calc-lbl">Risk Level</div></div>
+            <div class="calc-item"><div class="calc-num" id="cr-pct">—</div><div class="calc-lbl">Capacity %</div></div>
+          </div>
+          <div id="cr-advice" style="margin-top:12px;font-size:13px;padding:10px;background:var(--bg2);border-radius:8px"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">How it works</div>
+        <div style="font-size:13px;color:var(--txt2);line-height:1.7">
+          <p><strong>Processing Window</strong> = Store Opening − Processing Start</p>
+          <p style="margin-top:8px"><strong>Required Work-hours</strong> = Units ÷ Productivity per person per hour</p>
+          <p style="margin-top:8px"><strong>Employees Needed</strong> = Required Work-hours ÷ Processing Window</p>
+          <p style="margin-top:8px"><strong>Surplus/Shortage</strong> = (Available employees × Window) − Required hours</p>
+          <div style="margin-top:16px;padding:12px;background:var(--bg2);border-radius:8px">
+            <div style="font-weight:600;margin-bottom:6px;font-size:12px;text-transform:uppercase;color:var(--txt3)">Example</div>
+            <div>2400 units ÷ 80 prod = <strong>30 work-hours</strong></div>
+            <div>07:00 → 10:00 = <strong>3h window</strong></div>
+            <div>30h ÷ 3h = <strong>10 employees needed</strong></div>
+          </div>
+          <div style="margin-top:12px;font-size:12px;color:var(--txt3)">
+            ⚠️ This assumes all employees work the full window. Adjust for staggered starts, breaks and contractual limits.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stab-pane" id="stab-history">
+    <div class="btn-toolbar">
+      <select id="del-store-filter" onchange="loadDeliveries()" style="max-width:200px">
+        <option value="">All Stores</option>
+      </select>
+      <button class="btn btn-secondary btn-sm" onclick="loadDeliveries()">↺ Refresh</button>
+    </div>
+    <div class="card">
+      <div id="del-history-list"><div class="empty"><div class="empty-msg">No deliveries recorded yet.</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ PROBLEMS ════════════════════════════════════════════════════════════ -->
+<section class="page-section" id="sec-problems">
+  <div class="page-header">
+    <div class="page-title">Operational Problems</div>
+    <div class="page-subtitle">Track and resolve issues across all stores</div>
+  </div>
+  <div class="btn-toolbar">
+    <button class="btn btn-primary" onclick="openProblemModal()">+ Add Problem</button>
+    <select id="prob-store-filter" onchange="loadProblems()" style="max-width:180px">
+      <option value="">All Stores</option>
+    </select>
+    <select id="prob-status-filter" onchange="loadProblems()" style="max-width:140px">
+      <option value="">All Statuses</option>
+      <option value="OPEN">Open</option>
+      <option value="IN_PROGRESS">In Progress</option>
+      <option value="WAITING">Waiting</option>
+      <option value="RESOLVED">Resolved</option>
+    </select>
+    <button class="btn btn-secondary btn-sm" onclick="loadProblems()">↺ Refresh</button>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Store</th><th>Problem</th><th>Priority</th><th>Status</th><th>Responsible</th><th>Deadline</th><th>Actions</th></tr></thead>
+      <tbody id="prob-tbody"><tr><td colspan="7" style="text-align:center;color:var(--txt3);padding:24px">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ══ ACTIONS ══════════════════════════════════════════════════════════════ -->
+<section class="page-section" id="sec-actions">
+  <div class="page-header">
+    <div class="page-title">Action Follow-up</div>
+    <div class="page-subtitle">Track requested actions and their completion</div>
+  </div>
+  <div class="btn-toolbar">
+    <button class="btn btn-primary" onclick="openActionModal()">+ Add Action</button>
+    <select id="act-store-filter" onchange="loadActions()" style="max-width:180px">
+      <option value="">All Stores</option>
+    </select>
+    <select id="act-status-filter" onchange="loadActions()" style="max-width:140px">
+      <option value="">All</option>
+      <option value="OPEN">Open</option>
+      <option value="IN_PROGRESS">In Progress</option>
+      <option value="DONE">Done</option>
+    </select>
+    <button class="btn btn-secondary btn-sm" onclick="loadActions()">↺ Refresh</button>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Store</th><th>Action</th><th>Status</th><th>Due</th><th>Follow-up</th><th></th></tr></thead>
+      <tbody id="act-tbody"><tr><td colspan="6" style="text-align:center;color:var(--txt3);padding:24px">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ══ TEAM LEADERS ═══════════════════════════════════════════════════════ -->
+<section class="page-section" id="sec-team">
+  <div class="page-header">
+    <div class="page-title">Team Leader Management</div>
+    <div class="page-subtitle">Profiles and performance tracking</div>
+  </div>
+  <div class="btn-toolbar">
+    <button class="btn btn-primary" onclick="openTLModal()">+ Add Team Leader</button>
+    <select id="tl-store-filter" onchange="loadTLs()" style="max-width:180px">
+      <option value="">All Stores</option>
+    </select>
+    <button class="btn btn-secondary btn-sm" onclick="loadTLs()">↺ Refresh</button>
+  </div>
+  <div id="tl-grid" class="grid-3"></div>
+</section>
+
+<!-- ══ VISITS ══════════════════════════════════════════════════════════════ -->
+<section class="page-section" id="sec-visits">
+  <div class="page-header">
+    <div class="page-title">Store Visits</div>
+    <div class="page-subtitle">Plan, document and follow up on store visits</div>
+  </div>
+
+  <div class="section-tabs">
+    <div class="stab active" data-stab="vis-planned">📅 Planned</div>
+    <div class="stab" data-stab="vis-report">📝 Report</div>
+  </div>
+
+  <div class="stab-pane active" id="stab-vis-planned">
+    <div class="btn-toolbar">
+      <button class="btn btn-primary" onclick="openVisitModal()">+ Plan Visit</button>
+      <select id="vis-store-filter" onchange="loadVisits()" style="max-width:180px">
+        <option value="">All Stores</option>
+      </select>
+      <button class="btn btn-secondary btn-sm" onclick="loadVisits()">↺ Refresh</button>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Store</th><th>Date</th><th>Type</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="vis-tbody"><tr><td colspan="6" style="text-align:center;color:var(--txt3);padding:24px">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="stab-pane" id="stab-vis-report">
+    <div class="card">
+      <div class="card-title">Generate Visit Report</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Select Visit</label>
+          <select id="report-visit-sel" onchange="loadVisitForReport()">
+            <option value="">— select a visit —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Follow-up Date</label>
+          <input type="date" id="report-followup">
+        </div>
+        <div class="form-group full">
+          <label>Observations</label>
+          <textarea id="report-obs" rows="3" placeholder="What did you observe during the visit?"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Problems Found</label>
+          <textarea id="report-problems" rows="2" placeholder="Describe any problems identified…"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Actions Requested</label>
+          <textarea id="report-actions" rows="2" placeholder="What actions did you request?"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Training Provided</label>
+          <textarea id="report-training" rows="2" placeholder="Any training or coaching provided…"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Recommendations</label>
+          <textarea id="report-recs" rows="2" placeholder="Recommendations for improvement…"></textarea>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn btn-primary" onclick="saveVisitReport()">💾 Save Report</button>
+        <button class="btn btn-secondary" onclick="printVisitReport()">🖨 Print Report</button>
+      </div>
+      <div id="report-preview" style="display:none;margin-top:20px;padding:20px;border:1px solid var(--border);border-radius:var(--radius)"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ MY DAY ══════════════════════════════════════════════════════════════ -->
+<section class="page-section" id="sec-myday">
+  <div class="page-header">
+    <div class="page-title">My Day</div>
+    <div class="page-subtitle" id="myday-date"></div>
+  </div>
+  <div class="grid-2">
+    <div>
+      <div class="card">
+        <div class="card-title">Today's Plan</div>
+        <div id="myday-items" style="min-height:100px"></div>
+        <button class="btn btn-secondary btn-sm" onclick="addDayItem()" style="margin-top:12px">+ Add Item</button>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-title">Today's Priorities</div>
+        <div id="myday-prios" style="min-height:60px"></div>
+        <button class="btn btn-secondary btn-sm" onclick="addDayPriority()" style="margin-top:10px">+ Add Priority</button>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-title">Today's Context</div>
+        <div id="myday-context" style="font-size:13px;color:var(--txt2);line-height:1.7">
+          <div id="ctx-deliveries">📦 Checking deliveries…</div>
+          <div id="ctx-problems" style="margin-top:8px">⚠️ Checking problems…</div>
+          <div id="ctx-actions" style="margin-top:8px">✅ Checking actions…</div>
+          <div id="ctx-visits" style="margin-top:8px">🚗 Checking visits…</div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-title">Notes</div>
+        <textarea id="myday-notes" style="width:100%;border:none;background:transparent;resize:vertical;min-height:100px;color:var(--txt);font-size:13px" placeholder="Notes du jour…"></textarea>
+        <button class="btn btn-primary btn-sm" onclick="saveDayPlan()" style="margin-top:8px">Save</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- ══ MODALS ══════════════════════════════════════════════════════════════ -->
+
+<!-- Store Modal -->
+<div class="modal-overlay" id="modal-store" onclick="closeModal('modal-store',event)">
+  <div class="modal">
+    <div class="modal-title" id="store-modal-title">Add Store</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Store Code *</label><input id="st-code" placeholder="e.g. 9330"></div>
+      <div class="form-group"><label>Store Name *</label><input id="st-name" placeholder="Zara Amsterdam"></div>
+      <div class="form-group"><label>City</label><input id="st-city" placeholder="Amsterdam"></div>
+      <div class="form-group"><label>Country</label><input id="st-country" value="Netherlands"></div>
+      <div class="form-group full"><label>Address</label><input id="st-address" placeholder="Street, number"></div>
+      <div class="form-group"><label>Store Manager</label><input id="st-mgr" placeholder="Name"></div>
+      <div class="form-group"><label>Main Team Leader</label><input id="st-tl" placeholder="Name"></div>
+      <div class="form-group"><label>Deputy Team Leader</label><input id="st-dtl" placeholder="Name"></div>
+      <div class="form-group"><label>Employees</label><input type="number" id="st-emps" value="0" min="0"></div>
+      <div class="form-group"><label>Productivity (units/h/person)</label><input type="number" id="st-prod" value="80" min="1"></div>
+      <div class="form-group"><label>Processing Start</label><input type="time" id="st-delstart" value="07:00"></div>
+      <div class="form-group"><label>Store Opening</label><input type="time" id="st-open" value="10:00"></div>
+      <div class="form-group full"><label>Operational Characteristics</label><textarea id="st-chars" rows="2" placeholder="Special conditions, stockroom layout, historical notes…"></textarea></div>
+      <div class="form-group"><label><input type="checkbox" id="st-main" style="width:auto;margin-right:6px"> Main Store</label></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-store')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveStore()">Save Store</button>
+    </div>
+  </div>
+</div>
+
+<!-- Problem Modal -->
+<div class="modal-overlay" id="modal-problem" onclick="closeModal('modal-problem',event)">
+  <div class="modal">
+    <div class="modal-title">Add Operational Problem</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Store *</label><select id="prob-store-sel"></select></div>
+      <div class="form-group"><label>Priority</label><select id="prob-priority"><option value="LOW">Low</option><option value="MEDIUM" selected>Medium</option><option value="HIGH">High</option><option value="CRITICAL">Critical</option></select></div>
+      <div class="form-group full"><label>Problem Title *</label><input id="prob-title" placeholder="Short description"></div>
+      <div class="form-group full"><label>Description</label><textarea id="prob-desc" rows="3" placeholder="Detailed description…"></textarea></div>
+      <div class="form-group"><label>Responsible</label><input id="prob-resp" placeholder="Name"></div>
+      <div class="form-group"><label>Deadline</label><input type="date" id="prob-deadline"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-problem')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProblem()">Save Problem</button>
+    </div>
+  </div>
+</div>
+
+<!-- Action Modal -->
+<div class="modal-overlay" id="modal-action" onclick="closeModal('modal-action',event)">
+  <div class="modal">
+    <div class="modal-title">Add Action</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Store</label><select id="act-store-sel"></select></div>
+      <div class="form-group"><label>Team Leader</label><select id="act-tl-sel"><option value="">— none —</option></select></div>
+      <div class="form-group full"><label>Action Description *</label><textarea id="act-desc" rows="3" placeholder="What needs to be done?"></textarea></div>
+      <div class="form-group"><label>Due Date</label><input type="date" id="act-due"></div>
+      <div class="form-group"><label>Follow-up Date</label><input type="date" id="act-followup"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-action')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAction()">Save Action</button>
+    </div>
+  </div>
+</div>
+
+<!-- TL Modal -->
+<div class="modal-overlay" id="modal-tl" onclick="closeModal('modal-tl',event)">
+  <div class="modal">
+    <div class="modal-title">Add Team Leader</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Name *</label><input id="tl-name" placeholder="Full name"></div>
+      <div class="form-group"><label>Store</label><select id="tl-store-sel"><option value="">— not assigned —</option></select></div>
+      <div class="form-group full"><label>Position / Role</label><input id="tl-pos" value="Team Leader"></div>
+      <div class="form-group full"><label>Responsibilities</label><textarea id="tl-resp" rows="3" placeholder="Stockroom, delivery, scheduling…"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-tl')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTL()">Save TL</button>
+    </div>
+  </div>
+</div>
+
+<!-- Visit Modal -->
+<div class="modal-overlay" id="modal-visit" onclick="closeModal('modal-visit',event)">
+  <div class="modal">
+    <div class="modal-title">Plan Store Visit</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Store *</label><select id="vis-store-sel"></select></div>
+      <div class="form-group"><label>Visit Date *</label><input type="date" id="vis-date"></div>
+      <div class="form-group"><label>Type</label><select id="vis-type"><option value="PLANNED">Planned</option><option value="SPONTANEOUS">Spontaneous</option><option value="EMERGENCY">Emergency</option></select></div>
+      <div class="form-group full"><label>Reason / Objective</label><textarea id="vis-reason" rows="2" placeholder="Why are you visiting?"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-visit')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveVisit()">Plan Visit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+const API = '';
+let stores = [];
+let tls = [];
+let currentCalcResult = null;
+let editStoreCode = null;
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function toast(msg, type = 'info', dur = 3200) {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), dur);
+}
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+document.querySelectorAll('[data-nav]').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('[data-nav]').forEach(e => e.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+    const sec = document.getElementById('sec-' + el.dataset.nav);
+    if (sec) sec.classList.add('active');
+    switch (el.dataset.nav) {
+      case 'dashboard': loadDashboard(); break;
+      case 'stores': loadStores(); break;
+      case 'deliveries': populateStoreSelects(); loadDeliveries(); break;
+      case 'problems': loadProblems(); break;
+      case 'actions': loadActions(); break;
+      case 'team': loadTLs(); break;
+      case 'visits': loadVisits(); break;
+      case 'myday': loadMyDay(); break;
+    }
+  });
+});
+
+// Section tabs
+document.querySelectorAll('.stab').forEach(el => {
+  el.addEventListener('click', () => {
+    const parent = el.closest('.page-section');
+    parent.querySelectorAll('.stab').forEach(e => e.classList.remove('active'));
+    el.classList.add('active');
+    const paneId = 'stab-' + el.dataset.stab;
+    parent.querySelectorAll('.stab-pane').forEach(p => p.classList.remove('active'));
+    const pane = document.getElementById(paneId);
+    if (pane) pane.classList.add('active');
+  });
+});
+
+// Modal helpers
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id, e) {
+  if (e && e.target !== document.getElementById(id)) return;
+  document.getElementById(id).classList.remove('open');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open')); });
+
+// ── API helpers ────────────────────────────────────────────────────────────
+async function api(path, opts = {}) {
+  const r = await fetch(API + '/api/ops/' + path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || r.statusText); }
+  return r.json();
+}
+
+// ── Stores ─────────────────────────────────────────────────────────────────
+function statusBadge(s) { return `<span class="badge badge-${s}">${s}</span>`; }
+function prioBadge(p) { return `<span class="badge badge-${p}">${p}</span>`; }
+
+async function loadStores() {
+  try {
+    stores = await api('stores');
+    renderStores();
+    populateStoreSelects();
+  } catch (e) { toast('Error loading stores: ' + e.message, 'err'); }
+}
+
+function renderStores() {
+  const grid = document.getElementById('stores-grid');
+  if (!stores.length) { grid.innerHTML = '<div class="empty"><div class="empty-ic">🏬</div><div class="empty-msg">No stores yet. Add your first store.</div></div>'; return; }
+  grid.innerHTML = stores.map(s => `
+    <div class="store-card ${s.is_main ? 'main-store' : ''}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="store-name">${s.name}${s.is_main ? ' <span style="font-size:10px;background:var(--acc3);color:var(--acc);padding:1px 6px;border-radius:4px;margin-left:4px">MAIN</span>' : ''}</div>
+          <div class="store-code">Code: ${s.code}</div>
+        </div>
+        ${statusBadge(s.status)}
+      </div>
+      <div class="store-meta">
+        ${s.city ? `<div>📍 ${s.city}${s.country ? ', ' + s.country : ''}</div>` : ''}
+        ${s.store_manager ? `<div>👤 Manager: ${s.store_manager}</div>` : ''}
+        ${s.main_tl ? `<div>🧑‍💼 TL: ${s.main_tl}</div>` : ''}
+        <div>👥 ${s.employee_count} employees · 🕐 ${s.delivery_start} → ${s.store_opening}</div>
+        <div>⚡ ${s.productivity_per_hour} units/h/person</div>
+      </div>
+      ${s.status_reason ? `<div style="font-size:12px;color:var(--txt2);margin-top:8px;padding:6px 8px;background:var(--bg2);border-radius:6px">${s.status_reason}</div>` : ''}
+      <div class="store-actions">
+        <button class="btn btn-secondary btn-xs" onclick="editStore('${s.code}')">✏️ Edit</button>
+        <button class="btn btn-secondary btn-xs" onclick="updateStoreStatus('${s.code}')">🔄 Status</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openStoreModal(code) {
+  editStoreCode = code || null;
+  document.getElementById('store-modal-title').textContent = code ? 'Edit Store' : 'Add Store';
+  if (!code) {
+    ['st-code','st-name','st-city','st-address','st-mgr','st-tl','st-dtl','st-chars'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('st-country').value = 'Netherlands';
+    document.getElementById('st-emps').value = '0';
+    document.getElementById('st-prod').value = '80';
+    document.getElementById('st-delstart').value = '07:00';
+    document.getElementById('st-open').value = '10:00';
+    document.getElementById('st-main').checked = false;
+  } else {
+    const s = stores.find(x => x.code === code);
+    if (!s) return;
+    document.getElementById('st-code').value = s.code;
+    document.getElementById('st-code').disabled = true;
+    document.getElementById('st-name').value = s.name;
+    document.getElementById('st-city').value = s.city || '';
+    document.getElementById('st-country').value = s.country || 'Netherlands';
+    document.getElementById('st-address').value = s.address || '';
+    document.getElementById('st-mgr').value = s.store_manager || '';
+    document.getElementById('st-tl').value = s.main_tl || '';
+    document.getElementById('st-dtl').value = s.deputy_tl || '';
+    document.getElementById('st-emps').value = s.employee_count || 0;
+    document.getElementById('st-prod').value = s.productivity_per_hour || 80;
+    document.getElementById('st-delstart').value = s.delivery_start || '07:00';
+    document.getElementById('st-open').value = s.store_opening || '10:00';
+    document.getElementById('st-chars').value = s.characteristics || '';
+    document.getElementById('st-main').checked = !!s.is_main;
+  }
+  openModal('modal-store');
+}
+
+function editStore(code) { openStoreModal(code); }
+
+async function saveStore() {
+  const code = document.getElementById('st-code').value.trim();
+  const name = document.getElementById('st-name').value.trim();
+  if (!code || !name) { toast('Code and name required', 'err'); return; }
+  const payload = {
+    code, name,
+    city: document.getElementById('st-city').value.trim(),
+    country: document.getElementById('st-country').value.trim(),
+    address: document.getElementById('st-address').value.trim(),
+    store_manager: document.getElementById('st-mgr').value.trim(),
+    main_tl: document.getElementById('st-tl').value.trim(),
+    deputy_tl: document.getElementById('st-dtl').value.trim(),
+    employee_count: parseInt(document.getElementById('st-emps').value) || 0,
+    productivity_per_hour: parseFloat(document.getElementById('st-prod').value) || 80,
+    delivery_start: document.getElementById('st-delstart').value,
+    store_opening: document.getElementById('st-open').value,
+    characteristics: document.getElementById('st-chars').value.trim(),
+    is_main: document.getElementById('st-main').checked,
+  };
+  try {
+    if (editStoreCode) {
+      await api(`stores/${editStoreCode}`, { method: 'PATCH', body: payload });
+      toast('Store updated', 'ok');
+    } else {
+      await api('stores', { method: 'POST', body: payload });
+      toast('Store created', 'ok');
+    }
+    document.getElementById('st-code').disabled = false;
+    closeModal('modal-store');
+    loadStores();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+async function updateStoreStatus(code) {
+  const s = stores.find(x => x.code === code);
+  if (!s) return;
+  const statuses = ['NORMAL','ATTENTION','WARNING','CRITICAL','INTERVENTION'];
+  const cur = statuses.indexOf(s.status);
+  const next = prompt(`Current status: ${s.status}\nNew status (NORMAL/ATTENTION/WARNING/CRITICAL/INTERVENTION):`, s.status);
+  if (!next || !statuses.includes(next.toUpperCase())) { if (next !== null) toast('Invalid status', 'err'); return; }
+  const reason = prompt('Reason for status change (optional):', s.status_reason || '');
+  if (reason === null) return;
+  try {
+    await api(`stores/${code}`, { method: 'PATCH', body: { status: next.toUpperCase(), status_reason: reason } });
+    toast('Status updated', 'ok');
+    loadStores();
+    if (document.querySelector('[data-nav="dashboard"]').classList.contains('active')) loadDashboard();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+// ── Dashboard ──────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const d = await api('dashboard');
+    document.getElementById('dash-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+    document.getElementById('dash-stats').innerHTML = `
+      <div class="stat-card acc"><div class="stat-val">${d.stores.total}</div><div class="stat-lbl">Total Stores</div></div>
+      <div class="stat-card ok"><div class="stat-val">${d.stores.normal}</div><div class="stat-lbl">Operating Normally</div></div>
+      <div class="stat-card wrn"><div class="stat-val">${d.stores.attention}</div><div class="stat-lbl">Need Attention</div></div>
+      <div class="stat-card dan"><div class="stat-val">${d.stores.intervention}</div><div class="stat-lbl">Intervention Required</div></div>
+    `;
+
+    // Store list
+    document.getElementById('dash-stores-list').innerHTML = d.storeList.length ? d.storeList.map(s => `
+      <div class="item-row">
+        <span class="status-dot dot-${s.status}"></span>
+        <div class="item-row-title">${s.name} <span style="font-size:11px;color:var(--txt3)">(${s.code})</span></div>
+        ${statusBadge(s.status)}
+      </div>
+    `).join('') : '<div class="empty"><div class="empty-msg">No stores configured</div></div>';
+
+    // Priorities
+    const priorities = [];
+    d.recentProblems.filter(p => p.priority === 'CRITICAL' || p.priority === 'HIGH').slice(0,3).forEach((p,i) => {
+      priorities.push({ cls: i===0?'':'p'+Math.min(i+1,3), title: `${p.store_code}: ${p.title}`, desc: `Priority: ${p.priority} · Status: ${p.status}` });
+    });
+    if (d.overdueActions.length) priorities.push({ cls:'p2', title:'Overdue Actions', desc: `${d.overdueActions.length} action(s) past due date` });
+    if (d.stores.intervention > 0) priorities.unshift({ cls:'', title:'Intervention Required', desc: `${d.stores.intervention} store(s) need immediate attention` });
+    document.getElementById('dash-priorities').innerHTML = priorities.length ? priorities.map((p,i) => `
+      <div class="priority-item"><div class="priority-num ${p.cls}">${i+1}</div><div class="priority-body"><div class="priority-title">${p.title}</div><div class="priority-desc">${p.desc}</div></div></div>
+    `).join('') : '<div class="empty"><div class="empty-msg">No priority alerts</div></div>';
+
+    // Deliveries
+    document.getElementById('dash-deliveries').innerHTML = d.upcomingDeliveries.length ? d.upcomingDeliveries.map(del => `
+      <div class="item-row">
+        <div class="item-row-title">📦 ${del.store_code} — ${del.delivery_date}</div>
+        <span class="badge badge-${del.risk_level||'LOW'}">${del.total_units} units</span>
+      </div>
+    `).join('') : '<div class="empty"><div class="empty-msg">No upcoming deliveries</div></div>';
+
+    // Overdue actions
+    document.getElementById('dash-overdue').innerHTML = d.overdueActions.length ? d.overdueActions.map(a => `
+      <div class="item-row">
+        <div style="flex:1">
+          <div class="item-row-title" style="color:var(--dan)">${a.description.slice(0,60)}…</div>
+          <div class="item-row-meta">${a.store_code||'—'} · Due: ${a.due_date||'—'}</div>
+        </div>
+      </div>
+    `).join('') : '<div class="empty"><div class="empty-msg">No overdue actions ✓</div></div>';
+
+    // Visits
+    document.getElementById('dash-visits').innerHTML = d.upcomingVisits.length ? d.upcomingVisits.map(v => `
+      <div class="item-row">
+        <div class="item-row-title">🚗 ${v.store_code} — ${v.visit_date}</div>
+        <span class="badge badge-${v.visit_type}">${v.visit_type}</span>
+      </div>
+    `).join('') : '<div class="empty"><div class="empty-msg">No visits planned</div></div>';
+
+  } catch (e) { toast('Dashboard error: ' + e.message, 'err'); }
+}
+
+// ── Delivery Calculator ───────────────────────────────────────────────────
+async function runCalc() {
+  const units = parseInt(document.getElementById('calc-units').value);
+  const prod = parseFloat(document.getElementById('calc-prod').value) || 80;
+  const start = document.getElementById('calc-start').value;
+  const open = document.getElementById('calc-open').value;
+  const emps = parseInt(document.getElementById('calc-emps').value) || 0;
+  if (!units || units <= 0) { toast('Enter number of units', 'err'); return; }
+  try {
+    const r = await api('delivery-calc', { method: 'POST', body: { total_units: units, processing_start: start, store_opening: open, productivity_per_hour: prod, employees_available: emps } });
+    currentCalcResult = r;
+    const box = document.getElementById('calc-result');
+    box.style.display = '';
+    box.className = 'calc-result risk-' + r.risk_level;
+    document.getElementById('cr-window').textContent = r.processing_window_hours + 'h';
+    document.getElementById('cr-hours').textContent = r.required_hours + 'h';
+    document.getElementById('cr-emps').textContent = r.recommended_employees;
+    const surp = r.shortage_surplus;
+    const surpEl = document.getElementById('cr-surplus');
+    surpEl.textContent = (surp >= 0 ? '+' : '') + surp + 'h';
+    surpEl.className = 'calc-num ' + (surp >= 0 ? 'ok' : surp > -4 ? 'wrn' : 'dan');
+    document.getElementById('cr-risk').textContent = r.risk_level;
+    document.getElementById('cr-risk').className = 'calc-num ' + (r.risk_level === 'LOW' ? 'ok' : r.risk_level === 'MEDIUM' ? 'wrn' : 'dan');
+    const pct = emps > 0 ? Math.round((emps / r.recommended_employees) * 100) : 0;
+    document.getElementById('cr-pct').textContent = emps > 0 ? pct + '%' : '—';
+    let advice = '';
+    if (r.risk_level === 'CRITICAL') advice = `🔴 CRITICAL: You are ${Math.abs(surp).toFixed(1)}h short. Add ${r.recommended_employees - emps} more employees immediately.`;
+    else if (r.risk_level === 'HIGH') advice = `🟠 HIGH RISK: ${Math.abs(surp).toFixed(1)}h shortage. Consider requesting extra staff.`;
+    else if (r.risk_level === 'MEDIUM') advice = `🟡 MEDIUM RISK: Slight shortage of ${Math.abs(surp).toFixed(1)}h. Monitor carefully.`;
+    else advice = `🟢 OK: Sufficient staff. You have ${surp.toFixed(1)}h of capacity margin.`;
+    document.getElementById('cr-advice').textContent = advice;
+  } catch (e) { toast('Calculation error: ' + e.message, 'err'); }
+}
+
+async function saveDelivery() {
+  const store = document.getElementById('calc-store').value;
+  const date = document.getElementById('calc-date').value;
+  const units = parseInt(document.getElementById('calc-units').value);
+  if (!store || !date || !units) { toast('Select store, date and units', 'err'); return; }
+  try {
+    await api('deliveries', { method: 'POST', body: {
+      store_code: store, delivery_date: date, total_units: units,
+      arrival_time: document.getElementById('calc-arrival').value,
+      processing_start: document.getElementById('calc-start').value,
+      store_opening: document.getElementById('calc-open').value,
+      employees_available: parseInt(document.getElementById('calc-emps').value)||0,
+      productivity_per_hour: parseFloat(document.getElementById('calc-prod').value)||80,
+      notes: document.getElementById('calc-notes').value,
+    }});
+    toast('Delivery saved', 'ok');
+    loadDeliveries();
+  } catch (e) { toast('Error saving: ' + e.message, 'err'); }
+}
+
+async function loadDeliveries() {
+  const store = document.getElementById('del-store-filter')?.value || '';
+  try {
+    const list = await api('deliveries' + (store ? '?store=' + store : ''));
+    const el = document.getElementById('del-history-list');
+    if (!list.length) { el.innerHTML = '<div class="empty"><div class="empty-msg">No deliveries recorded.</div></div>'; return; }
+    el.innerHTML = list.map(d => `
+      <div class="del-row">
+        <span class="badge badge-${d.risk_level||'LOW'}">${d.risk_level||'LOW'}</span>
+        <div><strong>${d.store_code}</strong> — ${d.delivery_date} <span style="color:var(--txt3);font-size:12px">${d.notes||''}</span></div>
+        <span style="color:var(--txt2)">${d.total_units} units</span>
+        <span style="color:var(--txt3)">${d.required_hours||'—'}h req.</span>
+        <span style="color:var(--txt3)">${d.recommended_employees||'—'} emps</span>
+      </div>
+    `).join('');
+  } catch (e) { toast('Error loading deliveries: ' + e.message, 'err'); }
+}
+
+// ── Problems ───────────────────────────────────────────────────────────────
+async function loadProblems() {
+  const store = document.getElementById('prob-store-filter')?.value || '';
+  const status = document.getElementById('prob-status-filter')?.value || '';
+  let qs = [];
+  if (store) qs.push('store=' + store);
+  if (status) qs.push('status=' + status);
+  try {
+    const list = await api('problems' + (qs.length ? '?' + qs.join('&') : ''));
+    const tbody = document.getElementById('prob-tbody');
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--txt3);padding:24px">No problems recorded.</td></tr>'; return; }
+    tbody.innerHTML = list.map(p => `
+      <tr>
+        <td>${p.store_code||'—'}</td>
+        <td><strong>${p.title}</strong><br><span style="font-size:12px;color:var(--txt3)">${(p.description||'').slice(0,60)}</span></td>
+        <td>${prioBadge(p.priority)}</td>
+        <td>${statusBadge(p.status)}</td>
+        <td>${p.responsible||'—'}</td>
+        <td>${p.deadline||'—'}</td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-secondary btn-xs" onclick="cycleProblemStatus('${p.id}','${p.status}')">↻ Status</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+function openProblemModal() {
+  document.getElementById('prob-title').value = '';
+  document.getElementById('prob-desc').value = '';
+  document.getElementById('prob-resp').value = '';
+  document.getElementById('prob-deadline').value = '';
+  openModal('modal-problem');
+}
+
+async function saveProblem() {
+  const store_code = document.getElementById('prob-store-sel').value;
+  const title = document.getElementById('prob-title').value.trim();
+  if (!store_code || !title) { toast('Store and title required', 'err'); return; }
+  try {
+    await api('problems', { method: 'POST', body: {
+      store_code, title,
+      description: document.getElementById('prob-desc').value,
+      priority: document.getElementById('prob-priority').value,
+      responsible: document.getElementById('prob-resp').value,
+      deadline: document.getElementById('prob-deadline').value || null,
+    }});
+    toast('Problem recorded', 'ok');
+    closeModal('modal-problem');
+    loadProblems();
+    if (document.getElementById('dash-updated')) loadDashboard();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+const statusCycle = { OPEN: 'IN_PROGRESS', IN_PROGRESS: 'WAITING', WAITING: 'RESOLVED', RESOLVED: 'CLOSED', CLOSED: 'OPEN' };
+async function cycleProblemStatus(id, cur) {
+  const next = statusCycle[cur] || 'OPEN';
+  if (!confirm(`Change status: ${cur} → ${next}?`)) return;
+  try {
+    await api(`problems/${id}`, { method: 'PATCH', body: { status: next } });
+    toast('Status updated', 'ok');
+    loadProblems();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+// ── Actions ────────────────────────────────────────────────────────────────
+async function loadActions() {
+  const store = document.getElementById('act-store-filter')?.value || '';
+  const status = document.getElementById('act-status-filter')?.value || '';
+  let qs = [];
+  if (store) qs.push('store=' + store);
+  if (status) qs.push('status=' + status);
+  try {
+    const list = await api('actions' + (qs.length ? '?' + qs.join('&') : ''));
+    const tbody = document.getElementById('act-tbody');
+    const today = new Date().toISOString().slice(0,10);
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--txt3);padding:24px">No actions recorded.</td></tr>'; return; }
+    tbody.innerHTML = list.map(a => `
+      <tr style="${a.due_date && a.due_date < today && a.status !== 'DONE' ? 'background:rgba(239,68,68,.04)' : ''}">
+        <td>${a.store_code||'—'}</td>
+        <td>${a.description.slice(0,70)}${a.description.length>70?'…':''}</td>
+        <td>${statusBadge(a.status)}</td>
+        <td style="${a.due_date && a.due_date < today && a.status!=='DONE' ? 'color:var(--dan);font-weight:600' : ''}">${a.due_date||'—'}</td>
+        <td>${a.follow_up_date||'—'}</td>
+        <td style="white-space:nowrap">
+          ${a.status !== 'DONE' ? `<button class="btn btn-secondary btn-xs" onclick="markActionDone('${a.id}')">✓ Done</button>` : ''}
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+function openActionModal() {
+  document.getElementById('act-desc').value = '';
+  document.getElementById('act-due').value = '';
+  document.getElementById('act-followup').value = '';
+  openModal('modal-action');
+}
+
+async function saveAction() {
+  const desc = document.getElementById('act-desc').value.trim();
+  if (!desc) { toast('Description required', 'err'); return; }
+  try {
+    await api('actions', { method: 'POST', body: {
+      store_code: document.getElementById('act-store-sel').value || null,
+      tl_id: document.getElementById('act-tl-sel').value || null,
+      description: desc,
+      due_date: document.getElementById('act-due').value || null,
+      follow_up_date: document.getElementById('act-followup').value || null,
+    }});
+    toast('Action saved', 'ok');
+    closeModal('modal-action');
+    loadActions();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+async function markActionDone(id) {
+  const notes = prompt('Resolution notes (optional):') ?? null;
+  if (notes === null) return;
+  try {
+    await api(`actions/${id}`, { method: 'PATCH', body: { status: 'DONE', resolution_notes: notes } });
+    toast('Action marked done', 'ok');
+    loadActions();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+// ── Team Leaders ───────────────────────────────────────────────────────────
+async function loadTLs() {
+  const store = document.getElementById('tl-store-filter')?.value || '';
+  try {
+    tls = await api('team-leaders' + (store ? '?store=' + store : ''));
+    const grid = document.getElementById('tl-grid');
+    // Repopulate TL dropdown in action modal
+    const tlSel = document.getElementById('act-tl-sel');
+    tlSel.innerHTML = '<option value="">— none —</option>' + tls.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+    if (!tls.length) { grid.innerHTML = '<div class="empty"><div class="empty-ic">👥</div><div class="empty-msg">No team leaders added yet.</div></div>'; return; }
+    grid.innerHTML = tls.map(t => `
+      <div class="card">
+        <div style="font-size:15px;font-weight:600">${t.name}</div>
+        <div style="font-size:12px;color:var(--acc);margin-top:2px">${t.position}</div>
+        <div style="font-size:12px;color:var(--txt3);margin-top:4px">Store: ${t.store_code||'Not assigned'}</div>
+        ${t.responsibilities ? `<div style="font-size:12px;color:var(--txt2);margin-top:8px">${t.responsibilities.slice(0,100)}</div>` : ''}
+        ${t.performance_notes ? `<div style="font-size:12px;margin-top:8px;padding:6px 8px;background:var(--bg2);border-radius:6px">${t.performance_notes.slice(0,80)}</div>` : ''}
+        <div style="margin-top:12px;display:flex;gap:6px">
+          <button class="btn btn-secondary btn-xs" onclick="editTL('${t.id}')">✏️ Edit</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+function openTLModal() {
+  ['tl-name','tl-pos','tl-resp'].forEach(id => document.getElementById(id).value = id==='tl-pos'?'Team Leader':'');
+  openModal('modal-tl');
+}
+
+async function saveTL() {
+  const name = document.getElementById('tl-name').value.trim();
+  if (!name) { toast('Name required', 'err'); return; }
+  try {
+    await api('team-leaders', { method: 'POST', body: {
+      name,
+      store_code: document.getElementById('tl-store-sel').value || null,
+      position: document.getElementById('tl-pos').value,
+      responsibilities: document.getElementById('tl-resp').value,
+    }});
+    toast('Team Leader added', 'ok');
+    closeModal('modal-tl');
+    loadTLs();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+async function editTL(id) {
+  const tl = tls.find(t => t.id === id);
+  if (!tl) return;
+  const newNotes = prompt(`Performance notes for ${tl.name}:`, tl.performance_notes || '');
+  if (newNotes === null) return;
+  try {
+    await api(`team-leaders/${id}`, { method: 'PATCH', body: { performance_notes: newNotes } });
+    toast('Updated', 'ok');
+    loadTLs();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+// ── Visits ─────────────────────────────────────────────────────────────────
+async function loadVisits() {
+  const store = document.getElementById('vis-store-filter')?.value || '';
+  try {
+    const list = await api('visits' + (store ? '?store=' + store : ''));
+    // Populate report select
+    const sel = document.getElementById('report-visit-sel');
+    sel.innerHTML = '<option value="">— select a visit —</option>' + list.map(v => `<option value="${v.id}">${v.store_code} — ${v.visit_date} (${v.status})</option>`).join('');
+    const tbody = document.getElementById('vis-tbody');
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--txt3);padding:24px">No visits planned.</td></tr>'; return; }
+    tbody.innerHTML = list.map(v => `
+      <tr>
+        <td><strong>${v.store_code}</strong></td>
+        <td>${v.visit_date}</td>
+        <td>${v.visit_type}</td>
+        <td style="font-size:12px">${(v.reason||'').slice(0,50)}</td>
+        <td>${statusBadge(v.status)}</td>
+        <td style="white-space:nowrap">
+          ${v.status === 'PLANNED' ? `<button class="btn btn-secondary btn-xs" onclick="markVisitDone('${v.id}')">✓ Done</button>` : ''}
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+function openVisitModal() {
+  document.getElementById('vis-date').value = '';
+  document.getElementById('vis-reason').value = '';
+  openModal('modal-visit');
+}
+
+async function saveVisit() {
+  const store_code = document.getElementById('vis-store-sel').value;
+  const visit_date = document.getElementById('vis-date').value;
+  if (!store_code || !visit_date) { toast('Store and date required', 'err'); return; }
+  try {
+    await api('visits', { method: 'POST', body: {
+      store_code, visit_date,
+      visit_type: document.getElementById('vis-type').value,
+      reason: document.getElementById('vis-reason').value,
+    }});
+    toast('Visit planned', 'ok');
+    closeModal('modal-visit');
+    loadVisits();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+async function markVisitDone(id) {
+  if (!confirm('Mark this visit as completed?')) return;
+  try {
+    await api(`visits/${id}`, { method: 'PATCH', body: { status: 'COMPLETED' } });
+    toast('Visit completed', 'ok');
+    loadVisits();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+function loadVisitForReport() {
+  const id = document.getElementById('report-visit-sel').value;
+  // Clear fields for new selection
+  document.getElementById('report-obs').value = '';
+  document.getElementById('report-problems').value = '';
+  document.getElementById('report-actions').value = '';
+  document.getElementById('report-training').value = '';
+  document.getElementById('report-recs').value = '';
+  document.getElementById('report-preview').style.display = 'none';
+}
+
+async function saveVisitReport() {
+  const id = document.getElementById('report-visit-sel').value;
+  if (!id) { toast('Select a visit first', 'err'); return; }
+  const data = {
+    status: 'COMPLETED',
+    observations: document.getElementById('report-obs').value,
+    problems_found: [document.getElementById('report-problems').value].filter(Boolean),
+    actions_requested: [document.getElementById('report-actions').value].filter(Boolean),
+    training_provided: document.getElementById('report-training').value,
+    recommendations: document.getElementById('report-recs').value,
+    follow_up_date: document.getElementById('report-followup').value || null,
+    report_generated: true,
+  };
+  try {
+    await api(`visits/${id}`, { method: 'PATCH', body: data });
+    toast('Report saved', 'ok');
+    loadVisits();
+    printVisitReport();
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+function printVisitReport() {
+  const sel = document.getElementById('report-visit-sel');
+  const visitLabel = sel.options[sel.selectedIndex]?.text || 'Visit';
+  const preview = document.getElementById('report-preview');
+  const today = new Date().toLocaleDateString('fr-FR');
+  preview.style.display = '';
+  preview.innerHTML = `
+    <div style="font-size:17px;font-weight:700;margin-bottom:16px">OPERATIONAL VISIT REPORT</div>
+    <div class="report-block"><div class="report-label">Visit</div><div class="report-content">${visitLabel} · Report generated: ${today}</div></div>
+    ${document.getElementById('report-obs').value ? `<div class="report-block"><div class="report-label">Observations</div><div class="report-content">${document.getElementById('report-obs').value}</div></div>` : ''}
+    ${document.getElementById('report-problems').value ? `<div class="report-block"><div class="report-label">Problems Identified</div><div class="report-content">${document.getElementById('report-problems').value}</div></div>` : ''}
+    ${document.getElementById('report-actions').value ? `<div class="report-block"><div class="report-label">Actions Requested</div><div class="report-content">${document.getElementById('report-actions').value}</div></div>` : ''}
+    ${document.getElementById('report-training').value ? `<div class="report-block"><div class="report-label">Training Provided</div><div class="report-content">${document.getElementById('report-training').value}</div></div>` : ''}
+    ${document.getElementById('report-recs').value ? `<div class="report-block"><div class="report-label">Recommendations</div><div class="report-content">${document.getElementById('report-recs').value}</div></div>` : ''}
+    ${document.getElementById('report-followup').value ? `<div class="report-block"><div class="report-label">Follow-up Date</div><div class="report-content">${document.getElementById('report-followup').value}</div></div>` : ''}
+    <div style="margin-top:16px;text-align:center"><button class="btn btn-secondary" onclick="window.print()">🖨 Print</button></div>
+  `;
+}
+
+// ── My Day ─────────────────────────────────────────────────────────────────
+let dayPlan = { items: [], priorities: [], notes: '' };
+
+async function loadMyDay() {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('myday-date').textContent = new Date().toLocaleDateString('fr-FR', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  try {
+    dayPlan = await api('daily-plan?date=' + today);
+    renderDayPlan();
+  } catch (_) {}
+  // Load context
+  try {
+    const d = await api('dashboard');
+    const todayD = new Date().toISOString().slice(0,10);
+    const in3 = new Date(Date.now() + 3*86400000).toISOString().slice(0,10);
+    document.getElementById('ctx-deliveries').textContent = `📦 ${d.upcomingDeliveries.filter(x => x.delivery_date <= in3).length} delivery/deliveries in next 3 days`;
+    document.getElementById('ctx-problems').textContent = `⚠️ ${d.problems.open} open problems (${d.problems.critical} critical)`;
+    document.getElementById('ctx-actions').textContent = `✅ ${d.actions.open} open actions, ${d.actions.overdue} overdue`;
+    document.getElementById('ctx-visits').textContent = `🚗 ${d.visits.upcoming} visit(s) planned`;
+  } catch (_) {}
+}
+
+function renderDayPlan() {
+  const items = dayPlan.items || [];
+  const prios = dayPlan.priorities || [];
+  document.getElementById('myday-items').innerHTML = items.length ? items.map((it,i) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
+      <input type="checkbox" ${it.done?'checked':''} onchange="toggleItem(${i})" style="width:auto">
+      <span style="${it.done?'text-decoration:line-through;color:var(--txt3)':''}flex:1;font-size:13px">${it.time?'<strong>'+it.time+'</strong> — ':''}${it.text}</span>
+      <button class="btn btn-secondary btn-xs" onclick="removeItem(${i})">✕</button>
+    </div>
+  `).join('') : '<div style="color:var(--txt3);font-size:13px;padding:8px 0">No items planned yet.</div>';
+
+  document.getElementById('myday-prios').innerHTML = prios.length ? prios.map((p,i) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:5px 0">
+      <span style="width:20px;height:20px;border-radius:50%;background:var(--acc);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">${i+1}</span>
+      <span style="flex:1;font-size:13px">${p}</span>
+      <button class="btn btn-secondary btn-xs" onclick="removePrio(${i})">✕</button>
+    </div>
+  `).join('') : '<div style="color:var(--txt3);font-size:13px;padding:8px 0">No priorities set.</div>';
+
+  document.getElementById('myday-notes').value = dayPlan.notes || '';
+}
+
+function addDayItem() {
+  const time = prompt('Time (optional, e.g. 09:00):') ?? '';
+  if (time === null) return;
+  const text = prompt('Description:');
+  if (!text) return;
+  dayPlan.items = dayPlan.items || [];
+  dayPlan.items.push({ time, text, done: false });
+  renderDayPlan();
+}
+
+function addDayPriority() {
+  const p = prompt('Priority:');
+  if (!p) return;
+  dayPlan.priorities = dayPlan.priorities || [];
+  dayPlan.priorities.push(p);
+  renderDayPlan();
+}
+
+function toggleItem(i) { dayPlan.items[i].done = !dayPlan.items[i].done; renderDayPlan(); }
+function removeItem(i) { dayPlan.items.splice(i,1); renderDayPlan(); }
+function removePrio(i) { dayPlan.priorities.splice(i,1); renderDayPlan(); }
+
+async function saveDayPlan() {
+  dayPlan.notes = document.getElementById('myday-notes').value;
+  try {
+    const today = new Date().toISOString().slice(0,10);
+    await api('daily-plan?date=' + today, { method: 'POST', body: dayPlan });
+    toast('Plan saved', 'ok');
+  } catch (e) { toast('Error: ' + e.message, 'err'); }
+}
+
+// ── Shared: populate store selects ────────────────────────────────────────
+function populateStoreSelects() {
+  const opts = stores.map(s => `<option value="${s.code}">${s.name} (${s.code})</option>`).join('');
+  const emptyOpt = '<option value="">— select —</option>';
+  ['calc-store','prob-store-sel','act-store-sel','tl-store-sel','vis-store-sel'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = emptyOpt + opts;
+  });
+  // Filter dropdowns
+  const filterOpts = '<option value="">All Stores</option>' + opts;
+  ['prob-store-filter','act-store-filter','tl-store-filter','vis-store-filter','del-store-filter'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = filterOpts;
+  });
+  // TL store (allow none)
+  const tlSel = document.getElementById('tl-store-sel');
+  if (tlSel) tlSel.innerHTML = '<option value="">— not assigned —</option>' + opts;
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+async function init() {
+  await loadStores();
+  loadDashboard();
+  document.getElementById('calc-date').value = new Date().toISOString().slice(0,10);
+}
+
+init();
+</script>
+</body>
+</html>

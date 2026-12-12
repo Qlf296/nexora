@@ -1832,6 +1832,487 @@ function fuzzyMatchEmployee(name, employees) {
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// OPERATIONS MANAGER API — Supabase-backed multi-store management
+// ---------------------------------------------------------------------------
+
+async function sbQuery(table, filters = {}, select = "*") {
+  let qs = `select=${encodeURIComponent(select)}`;
+  for (const [k, v] of Object.entries(filters)) {
+    qs += `&${encodeURIComponent(k)}=eq.${encodeURIComponent(v)}`;
+  }
+  const r = await fetch(`${SB_URL}/rest/v1/${table}?${qs}&order=created_at.desc`, {
+    headers: SB_HEADERS,
+  });
+  if (!r.ok) return [];
+  return r.json();
+}
+
+async function sbInsert(table, row) {
+  const r = await fetch(`${SB_URL}/rest/v1/${table}`, {
+    method: "POST",
+    headers: { ...SB_HEADERS, Prefer: "return=representation" },
+    body: JSON.stringify(row),
+  });
+  if (!r.ok) {
+    const e = await r.text();
+    throw new Error(e);
+  }
+  const rows = await r.json();
+  return Array.isArray(rows) ? rows[0] : rows;
+}
+
+async function sbPatch(table, matchCol, matchVal, patch) {
+  const r = await fetch(
+    `${SB_URL}/rest/v1/${table}?${encodeURIComponent(matchCol)}=eq.${encodeURIComponent(matchVal)}`,
+    {
+      method: "PATCH",
+      headers: { ...SB_HEADERS, Prefer: "return=representation" },
+      body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
+    },
+  );
+  if (!r.ok) {
+    const e = await r.text();
+    throw new Error(e);
+  }
+  const rows = await r.json();
+  return Array.isArray(rows) ? rows[0] : rows;
+}
+
+async function sbDelete(table, matchCol, matchVal) {
+  const r = await fetch(
+    `${SB_URL}/rest/v1/${table}?${encodeURIComponent(matchCol)}=eq.${encodeURIComponent(matchVal)}`,
+    {
+      method: "DELETE",
+      headers: SB_HEADERS,
+    },
+  );
+  return r.ok;
+}
+
+function calcDelivery({
+  total_units,
+  processing_start,
+  store_opening,
+  productivity_per_hour = 80,
+  employees_available = 0,
+}) {
+  const toMin = (t) => {
+    const [h, m] = (t || "00:00").split(":").map(Number);
+    return h * 60 + m;
+  };
+  const start = toMin(processing_start);
+  const open = toMin(store_opening);
+  const windowHours = Math.max(0, open - start) / 60;
+  const requiredHours = total_units > 0 ? total_units / productivity_per_hour : 0;
+  const recommendedEmployees = windowHours > 0 ? Math.ceil(requiredHours / windowHours) : 0;
+  const allocatedHours = employees_available * windowHours;
+  const shortageSurplus = allocatedHours - requiredHours;
+  let riskLevel = "LOW";
+  if (shortageSurplus < -10) riskLevel = "CRITICAL";
+  else if (shortageSurplus < -4) riskLevel = "HIGH";
+  else if (shortageSurplus < 0) riskLevel = "MEDIUM";
+  return {
+    processing_window_hours: parseFloat(windowHours.toFixed(2)),
+    required_hours: parseFloat(requiredHours.toFixed(2)),
+    recommended_employees: recommendedEmployees,
+    shortage_surplus: parseFloat(shortageSurplus.toFixed(2)),
+    risk_level: riskLevel,
+  };
+}
+
+async function handleOpsAPI(req, res, url) {
+  const seg = url.pathname.replace("/api/ops/", "").split("/");
+  const resource = seg[0];
+  const id = seg[1];
+  const method = req.method;
+
+  let body = {};
+  if (["POST", "PATCH", "PUT"].includes(method)) {
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch (_) {}
+  }
+
+  // Dashboard summary
+  if (resource === "dashboard" && method === "GET") {
+    const [stores, problems, actions, deliveries, visits] = await Promise.all([
+      sbQuery("ops_stores", { archived: "false" }),
+      sbQuery("ops_problems"),
+      sbQuery("ops_actions"),
+      sbQuery("ops_deliveries"),
+      sbQuery("ops_visits"),
+    ]);
+    const today = new Date().toISOString().slice(0, 10);
+    const in7 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    return sendJSON(res, 200, {
+      stores: {
+        total: stores.length,
+        normal: stores.filter((s) => s.status === "NORMAL").length,
+        attention: stores.filter((s) => s.status === "ATTENTION" || s.status === "WARNING").length,
+        intervention: stores.filter((s) => s.status === "CRITICAL" || s.status === "INTERVENTION")
+          .length,
+      },
+      problems: {
+        open: problems.filter((p) => !["RESOLVED", "CLOSED"].includes(p.status)).length,
+        critical: problems.filter(
+          (p) => p.priority === "CRITICAL" && !["RESOLVED", "CLOSED"].includes(p.status),
+        ).length,
+      },
+      actions: {
+        open: actions.filter((a) => a.status === "OPEN" || a.status === "IN_PROGRESS").length,
+        overdue: actions.filter((a) => a.status !== "DONE" && a.due_date && a.due_date < today)
+          .length,
+      },
+      deliveries: {
+        upcoming: deliveries.filter((d) => d.delivery_date >= today && d.delivery_date <= in7)
+          .length,
+      },
+      visits: {
+        upcoming: visits.filter((v) => v.visit_date >= today && v.status === "PLANNED").length,
+      },
+      storeList: stores,
+      recentProblems: problems
+        .filter((p) => !["RESOLVED", "CLOSED"].includes(p.status))
+        .slice(0, 5),
+      upcomingDeliveries: deliveries
+        .filter((d) => d.delivery_date >= today)
+        .sort((a, b) => a.delivery_date.localeCompare(b.delivery_date))
+        .slice(0, 5),
+      overdueActions: actions
+        .filter((a) => a.status !== "DONE" && a.due_date && a.due_date < today)
+        .slice(0, 5),
+      upcomingVisits: visits
+        .filter((v) => v.visit_date >= today && v.status === "PLANNED")
+        .sort((a, b) => a.visit_date.localeCompare(b.visit_date))
+        .slice(0, 3),
+    });
+  }
+
+  // Stores
+  if (resource === "stores") {
+    if (method === "GET") {
+      const stores = await sbQuery("ops_stores", id ? { code: id } : {});
+      return sendJSON(res, 200, id ? stores[0] || null : stores.filter((s) => !s.archived));
+    }
+    if (method === "POST") {
+      const {
+        code,
+        name,
+        is_main,
+        address,
+        city,
+        store_manager,
+        main_tl,
+        deputy_tl,
+        employee_count,
+        delivery_start,
+        store_opening,
+        productivity_per_hour,
+        characteristics,
+      } = body;
+      if (!code || !name) return sendJSON(res, 400, { error: "code and name required" });
+      const row = await sbInsert("ops_stores", {
+        id: `store_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        code,
+        name,
+        is_main: !!is_main,
+        address: address || "",
+        city: city || "",
+        store_manager: store_manager || "",
+        main_tl: main_tl || "",
+        deputy_tl: deputy_tl || "",
+        employee_count: employee_count || 0,
+        delivery_start: delivery_start || "07:00",
+        store_opening: store_opening || "10:00",
+        productivity_per_hour: productivity_per_hour || 80,
+        characteristics: characteristics || "",
+        status: "NORMAL",
+      });
+      return sendJSON(res, 201, { ok: true, store: row });
+    }
+    if (method === "PATCH" && id) {
+      const allowed = [
+        "name",
+        "address",
+        "city",
+        "store_manager",
+        "main_tl",
+        "deputy_tl",
+        "employee_count",
+        "delivery_start",
+        "store_opening",
+        "productivity_per_hour",
+        "status",
+        "status_reason",
+        "characteristics",
+        "performance_targets",
+        "opening_hours",
+        "archived",
+        "is_main",
+      ];
+      const patch = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));
+      const row = await sbPatch("ops_stores", "code", id, patch);
+      return sendJSON(res, 200, { ok: true, store: row });
+    }
+  }
+
+  // Problems
+  if (resource === "problems") {
+    if (method === "GET") {
+      const filters = {};
+      if (url.searchParams.get("store")) filters.store_code = url.searchParams.get("store");
+      if (url.searchParams.get("status")) filters.status = url.searchParams.get("status");
+      const rows = await sbQuery("ops_problems", filters);
+      return sendJSON(res, 200, rows);
+    }
+    if (method === "POST") {
+      const { store_code, title, description, priority, responsible, deadline } = body;
+      if (!store_code || !title)
+        return sendJSON(res, 400, { error: "store_code and title required" });
+      const row = await sbInsert("ops_problems", {
+        id: `prob_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        store_code,
+        title,
+        description: description || "",
+        priority: priority || "MEDIUM",
+        responsible: responsible || "",
+        deadline: deadline || null,
+        status: "OPEN",
+      });
+      return sendJSON(res, 201, { ok: true, problem: row });
+    }
+    if (method === "PATCH" && id) {
+      const allowed = [
+        "title",
+        "description",
+        "priority",
+        "status",
+        "responsible",
+        "root_cause",
+        "proposed_solution",
+        "deadline",
+        "resolution_notes",
+      ];
+      const patch = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));
+      const row = await sbPatch("ops_problems", "id", id, patch);
+      return sendJSON(res, 200, { ok: true, problem: row });
+    }
+  }
+
+  // Team Leaders
+  if (resource === "team-leaders") {
+    if (method === "GET") {
+      const filters = {};
+      if (url.searchParams.get("store")) filters.store_code = url.searchParams.get("store");
+      const rows = await sbQuery("ops_team_leaders", filters);
+      return sendJSON(res, 200, rows);
+    }
+    if (method === "POST") {
+      const { name, store_code, position, responsibilities } = body;
+      if (!name) return sendJSON(res, 400, { error: "name required" });
+      const row = await sbInsert("ops_team_leaders", {
+        id: `tl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        store_code: store_code || null,
+        position: position || "Team Leader",
+        responsibilities: responsibilities || "",
+      });
+      return sendJSON(res, 201, { ok: true, tl: row });
+    }
+    if (method === "PATCH" && id) {
+      const allowed = [
+        "name",
+        "store_code",
+        "position",
+        "responsibilities",
+        "performance_notes",
+        "training_history",
+      ];
+      const patch = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));
+      const row = await sbPatch("ops_team_leaders", "id", id, patch);
+      return sendJSON(res, 200, { ok: true, tl: row });
+    }
+  }
+
+  // Actions
+  if (resource === "actions") {
+    if (method === "GET") {
+      const filters = {};
+      if (url.searchParams.get("store")) filters.store_code = url.searchParams.get("store");
+      if (url.searchParams.get("status")) filters.status = url.searchParams.get("status");
+      const rows = await sbQuery("ops_actions", filters);
+      return sendJSON(res, 200, rows);
+    }
+    if (method === "POST") {
+      const { store_code, tl_id, problem_id, description, due_date, follow_up_date } = body;
+      if (!description) return sendJSON(res, 400, { error: "description required" });
+      const row = await sbInsert("ops_actions", {
+        id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        store_code: store_code || null,
+        tl_id: tl_id || null,
+        problem_id: problem_id || null,
+        description,
+        due_date: due_date || null,
+        follow_up_date: follow_up_date || null,
+        status: "OPEN",
+      });
+      return sendJSON(res, 201, { ok: true, action: row });
+    }
+    if (method === "PATCH" && id) {
+      const allowed = [
+        "status",
+        "resolution_notes",
+        "due_date",
+        "follow_up_date",
+        "description",
+        "resolved_at",
+      ];
+      const patch = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));
+      if (body.status === "DONE" && !patch.resolved_at)
+        patch.resolved_at = new Date().toISOString();
+      const row = await sbPatch("ops_actions", "id", id, patch);
+      return sendJSON(res, 200, { ok: true, action: row });
+    }
+  }
+
+  // Deliveries
+  if (resource === "deliveries") {
+    if (method === "GET") {
+      const filters = {};
+      if (url.searchParams.get("store")) filters.store_code = url.searchParams.get("store");
+      const rows = await sbQuery("ops_deliveries", filters);
+      return sendJSON(res, 200, rows);
+    }
+    if (method === "POST") {
+      const {
+        store_code,
+        delivery_date,
+        total_units,
+        arrival_time,
+        processing_start,
+        store_opening,
+        employees_available,
+        productivity_per_hour,
+        notes,
+      } = body;
+      if (!store_code || !delivery_date || !total_units)
+        return sendJSON(res, 400, { error: "store_code, delivery_date, total_units required" });
+      const calc = calcDelivery({
+        total_units,
+        processing_start,
+        store_opening,
+        productivity_per_hour,
+        employees_available,
+      });
+      const row = await sbInsert("ops_deliveries", {
+        id: `del_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        store_code,
+        delivery_date,
+        total_units,
+        arrival_time: arrival_time || "05:00",
+        processing_start: processing_start || "07:00",
+        store_opening: store_opening || "10:00",
+        employees_available: employees_available || 0,
+        productivity_per_hour: productivity_per_hour || 80,
+        notes: notes || "",
+        ...calc,
+      });
+      return sendJSON(res, 201, { ok: true, delivery: row, calc });
+    }
+    if (method === "PATCH" && id) {
+      const allowed = ["status", "notes", "employees_available", "allocated_hours"];
+      const patch = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));
+      const row = await sbPatch("ops_deliveries", "id", id, patch);
+      return sendJSON(res, 200, { ok: true, delivery: row });
+    }
+  }
+
+  // Delivery calculator (stateless)
+  if (resource === "delivery-calc" && method === "POST") {
+    const calc = calcDelivery(body);
+    return sendJSON(res, 200, calc);
+  }
+
+  // Visits
+  if (resource === "visits") {
+    if (method === "GET") {
+      const filters = {};
+      if (url.searchParams.get("store")) filters.store_code = url.searchParams.get("store");
+      const rows = await sbQuery("ops_visits", filters);
+      return sendJSON(res, 200, rows);
+    }
+    if (method === "POST") {
+      const { store_code, visit_date, visit_type, reason } = body;
+      if (!store_code || !visit_date)
+        return sendJSON(res, 400, { error: "store_code and visit_date required" });
+      const row = await sbInsert("ops_visits", {
+        id: `vis_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        store_code,
+        visit_date,
+        visit_type: visit_type || "PLANNED",
+        reason: reason || "",
+        status: "PLANNED",
+      });
+      return sendJSON(res, 201, { ok: true, visit: row });
+    }
+    if (method === "PATCH" && id) {
+      const allowed = [
+        "status",
+        "reason",
+        "observations",
+        "problems_found",
+        "actions_requested",
+        "training_provided",
+        "recommendations",
+        "follow_up_date",
+        "visit_type",
+        "report_generated",
+      ];
+      const patch = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));
+      const row = await sbPatch("ops_visits", "id", id, patch);
+      return sendJSON(res, 200, { ok: true, visit: row });
+    }
+  }
+
+  // Daily plan
+  if (resource === "daily-plan") {
+    const date = url.searchParams.get("date") || new Date().toISOString().slice(0, 10);
+    if (method === "GET") {
+      const rows = await sbQuery("ops_daily_plans", { plan_date: date });
+      return sendJSON(
+        res,
+        200,
+        rows[0] || { plan_date: date, items: [], priorities: [], notes: "" },
+      );
+    }
+    if (method === "POST") {
+      const { items, priorities, notes } = body;
+      const existing = await sbQuery("ops_daily_plans", { plan_date: date });
+      let row;
+      if (existing.length > 0) {
+        row = await sbPatch("ops_daily_plans", "plan_date", date, {
+          items: items || [],
+          priorities: priorities || [],
+          notes: notes || "",
+        });
+      } else {
+        row = await sbInsert("ops_daily_plans", {
+          id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          plan_date: date,
+          items: items || [],
+          priorities: priorities || [],
+          notes: notes || "",
+        });
+      }
+      return sendJSON(res, 200, { ok: true, plan: row });
+    }
+  }
+
+  return sendJSON(res, 404, { error: "ops endpoint not found" });
+}
+
+// ---------------------------------------------------------------------------
 async function requestHandler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
 
@@ -1924,6 +2405,11 @@ async function requestHandler(req, res) {
     }
     if (url.pathname === "/api/zara/sunday/chat" && req.method === "POST") {
       return await handleSundayChat(req, res);
+    }
+
+    // ── Operations Manager API ────────────────────────────────────────────
+    if (url.pathname.startsWith("/api/ops/")) {
+      return await handleOpsAPI(req, res, url);
     }
 
     // ── Cloud Sync endpoints ──────────────────────────────────────────────
