@@ -208,9 +208,6 @@ function onPageEnter(pageId) {
     case "page-work":
       renderWork();
       break;
-    case "page-ops":
-      renderOpsManager();
-      break;
     case "page-life":
       renderLife();
       break;
@@ -223,8 +220,14 @@ function onPageEnter(pageId) {
   }
 }
 
-// Wire all nav items
-allNavItems.forEach((t) => t.addEventListener("click", () => showPage(t.dataset.page)));
+// Wire all nav items — support data-work-mode for items that land on page-work
+// and immediately activate a specific dock mode (e.g. Operations Manager)
+allNavItems.forEach((t) =>
+  t.addEventListener("click", () => {
+    showPage(t.dataset.page);
+    if (t.dataset.workMode) showWorkMode(t.dataset.workMode);
+  }),
+);
 
 // Refresh buttons
 el("refreshCmd")?.addEventListener("click", renderCmd);
@@ -234,16 +237,6 @@ el("refreshIntel")?.addEventListener("click", renderIntel);
 el("refreshFin")?.addEventListener("click", renderFinance);
 el("refreshWork")?.addEventListener("click", renderWork);
 el("refreshLife")?.addEventListener("click", renderLife);
-
-// ── Ops Manager iframe lazy-load ──────────────────────────────────────────
-function renderOpsManager() {
-  const frame = document.getElementById("opsManagerFrame");
-  if (!frame) return;
-  if (!frame.src || frame.src === window.location.href) {
-    frame.src = frame.dataset.src || "/tools/ops-manager.html";
-  }
-  frame.style.display = "";
-}
 
 el("refreshAudit")?.addEventListener("click", renderAuditLog);
 
@@ -1028,6 +1021,8 @@ const WORK_MODES = {
     { page: "me-import", space: "me", label: "📥 Data" },
     { page: "me-set", space: "me", label: "⚙ Settings" },
   ],
+  // Ops Manager has its own internal navigation — no pills needed
+  ops: [],
 };
 
 // Flat lookup map — replaces the removed ZARA_SECS (derived, never duplicated)
@@ -1050,9 +1045,11 @@ function zaraGo(space, pageId) {
   });
 
   // Hide all, then show the right one
+  const fOps = el("opsManagerFrame");
   const hideAll = () => {
     fInditex.style.display = "none";
     if (fSunday) fSunday.style.display = "none";
+    if (fOps) fOps.style.display = "none";
   };
 
   if (space === "sunday") {
@@ -1061,6 +1058,17 @@ function zaraGo(space, pageId) {
       fSunday.style.display = "block";
       if (!fSunday.getAttribute("src") && fSunday.dataset.src) {
         fSunday.src = fSunday.dataset.src;
+      }
+    }
+    return;
+  }
+
+  if (space === "ops") {
+    hideAll();
+    if (fOps) {
+      fOps.style.display = "block";
+      if (!fOps.getAttribute("src") && fOps.dataset.src) {
+        fOps.src = fOps.dataset.src;
       }
     }
     return;
@@ -1196,6 +1204,13 @@ function showWorkMode(mode) {
   document.querySelectorAll(".work-dock-btn[data-mode]").forEach((b) => {
     b.classList.toggle("active", b.dataset.mode === mode);
   });
+
+  // Ops Manager has its own internal nav — show its iframe directly, no pills
+  if (mode === "ops") {
+    pillsEl.innerHTML = "";
+    zaraGo("ops", "ops-mgr");
+    return;
+  }
 
   const sections = WORK_MODES[mode];
   if (!sections) return;
