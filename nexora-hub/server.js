@@ -1283,9 +1283,9 @@ async function handleSundayAutoImport(req, res, params) {
     });
   }
 
-  const versions = weekEntry.versions || [weekEntry];
+  const versions = Array.isArray(weekEntry) ? weekEntry : weekEntry.versions || [weekEntry];
   const latest = versions[versions.length - 1];
-  const schedule = latest.schedule || {};
+  const schedule = (Array.isArray(latest) ? latest[latest.length - 1] : latest)?.schedule || {};
 
   const found = [];
   for (const [empIdStr, days] of Object.entries(schedule)) {
