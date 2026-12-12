@@ -537,7 +537,46 @@
     <div class="page-toolbar">
       <div>
         <div class="page-title">Mémoire &amp; Config</div>
-        <div class="page-sub">Tokens · Comptes · Profil</div>
+        <div class="page-sub">Tokens · Comptes · Profil · Cloud Sync</div>
+      </div>
+    </div>
+
+    <!-- Cloud & Device Synchronization -->
+    <div class="sh">☁️ Cloud &amp; Device Synchronization</div>
+    <div class="card" id="syncCard" style="padding:1rem 1.2rem">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem">
+        <div>
+          <div style="display:flex;align-items:center;gap:.6rem">
+            <span class="sync-badge sync-spin" id="sync-status-badge">↻ Connecting…</span>
+            <span style="font-size:.8rem;color:var(--tx2)" id="sync-last-time"></span>
+          </div>
+          <div style="font-size:.75rem;color:var(--tx3);margin-top:.3rem" id="sync-status-text">Initializing…</div>
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn btn-g btn-sm" onclick="pushPrefsToCloud().then(()=>toast('✅ Synced!'))">↑ Sync Now</button>
+          <button class="btn btn-g btn-sm" onclick="pullPrefsFromCloud().then(()=>toast('✅ Pulled!'))">↓ Pull Cloud</button>
+        </div>
+      </div>
+      <div style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.5rem">
+        <div class="sync-info-box">
+          <div class="sync-info-label">Cloud Database</div>
+          <div class="sync-info-val">Supabase</div>
+        </div>
+        <div class="sync-info-box">
+          <div class="sync-info-label">Region</div>
+          <div class="sync-info-val">EU West 1</div>
+        </div>
+        <div class="sync-info-box">
+          <div class="sync-info-label">Data Synced</div>
+          <div class="sync-info-val">Settings · Schedules · Staff · Tracking</div>
+        </div>
+        <div class="sync-info-box">
+          <div class="sync-info-label">Devices</div>
+          <div class="sync-info-val">Mac · iPhone · iPad · Android</div>
+        </div>
+      </div>
+      <div style="margin-top:.8rem;font-size:.72rem;color:var(--tx3);line-height:1.5">
+        All ZARA Work data (staff, schedules, Sunday tracking) is automatically stored in the cloud. Settings and preferences sync across all your devices. Changes made on any device are immediately available everywhere.
       </div>
     </div>
 

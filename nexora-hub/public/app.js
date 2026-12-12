@@ -2587,6 +2587,117 @@ setInterval(() => {
   }
 }, 60000);
 
+// ══ CLOUD SYNC ════════════════════════════════════════════════════════════
+
+const SYNC_PREF_KEYS = ["nxr_settings", "nxr_budget", "nxr_theme", "nxr_tab", "nxr_audit"];
+
+function setSyncStatus(status, msg) {
+  const badge = document.getElementById("sync-status-badge");
+  const text = document.getElementById("sync-status-text");
+  const time = document.getElementById("sync-last-time");
+  if (!badge) return;
+  const map = {
+    synced: { cls: "sync-ok", icon: "✓", label: "Synced" },
+    syncing: { cls: "sync-spin", icon: "↻", label: "Syncing…" },
+    offline: { cls: "sync-off", icon: "◌", label: "Offline" },
+    error: { cls: "sync-err", icon: "✕", label: "Error" },
+  };
+  const s = map[status] || map.offline;
+  badge.className = "sync-badge " + s.cls;
+  badge.textContent = s.icon + " " + (msg || s.label);
+  if (text) text.textContent = msg || s.label;
+  if (status === "synced" && time) {
+    time.textContent = "Last sync: " + new Date().toLocaleTimeString("fr-FR");
+    localStorage.setItem("nxr_last_sync", new Date().toISOString());
+  }
+}
+
+async function pushPrefsToCloud() {
+  setSyncStatus("syncing");
+  const prefs = SYNC_PREF_KEYS.map((key) => {
+    const raw = localStorage.getItem(key);
+    let value;
+    try {
+      value = raw ? JSON.parse(raw) : null;
+    } catch {
+      value = raw;
+    }
+    return { key, value };
+  }).filter((p) => p.value !== null);
+
+  try {
+    const r = await fetch("/api/sync/prefs/bulk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prefs }),
+    });
+    if (r.ok) setSyncStatus("synced");
+    else setSyncStatus("error", "Save failed");
+  } catch (e) {
+    setSyncStatus("offline");
+  }
+}
+
+async function pullPrefsFromCloud() {
+  setSyncStatus("syncing");
+  try {
+    const r = await fetch("/api/sync/prefs");
+    if (!r.ok) {
+      setSyncStatus("error");
+      return;
+    }
+    const { prefs } = await r.json();
+    if (!Array.isArray(prefs) || prefs.length === 0) {
+      setSyncStatus("synced");
+      return;
+    }
+    for (const { key, value } of prefs) {
+      if (SYNC_PREF_KEYS.includes(key) && value !== null && value !== undefined) {
+        const existing = localStorage.getItem(key);
+        // Cloud wins if no local value
+        if (!existing) localStorage.setItem(key, JSON.stringify(value));
+      }
+    }
+    setSyncStatus("synced");
+  } catch (_) {
+    setSyncStatus("offline");
+  }
+}
+
+async function initCloudSync() {
+  try {
+    const r = await fetch("/api/sync/status");
+    if (!r.ok) {
+      setSyncStatus("offline");
+      return;
+    }
+    const status = await r.json();
+    if (status.supabase) {
+      await pullPrefsFromCloud();
+      await pushPrefsToCloud();
+      // Re-apply theme/settings that might have been pulled from cloud
+      const storedTheme = localStorage.getItem("nxr_theme");
+      if (storedTheme) applyTheme(storedTheme);
+      const storedSettings = localStorage.getItem("nxr_settings");
+      if (storedSettings) {
+        try {
+          NXR.settings = { ...NXR.settings, ...JSON.parse(storedSettings) };
+        } catch {}
+      }
+    } else {
+      setSyncStatus("offline", "No cloud");
+    }
+  } catch (_) {
+    setSyncStatus("offline");
+  }
+}
+
+// Auto-push prefs when settings change
+const _origSaveSettings = window._saveSettings;
+function cloudSyncAfterSave() {
+  setTimeout(pushPrefsToCloud, 500);
+}
+
 // ══ INIT ══════════════════════════════════════════════════════════════════
 
 (function init() {
@@ -2601,4 +2712,7 @@ setInterval(() => {
       navigator.serviceWorker.register("/sw.js").catch(() => {}),
     );
   }
+
+  // Start cloud sync after a short delay (non-blocking)
+  setTimeout(initCloudSync, 1500);
 })();

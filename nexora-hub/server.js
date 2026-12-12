@@ -1069,13 +1069,99 @@ async function handleAgentsRun(req, res) {
 }
 
 // ---------------------------------------------------------------------------
+// SUPABASE CLOUD SYNC — Universal cross-device persistence
+// ---------------------------------------------------------------------------
+
+const SB_URL = process.env.SUPABASE_URL || "https://xetxxauohhipckeoghkn.supabase.co";
+const SB_KEY =
+  process.env.SUPABASE_KEY ||
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhldHh4YXVvaGhpcGNrZW9naGtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2ODI3ODAsImV4cCI6MjExMDI1ODc4MH0.OcCMusqs5bfYRGf3w8PyqwTPdbfd7b1IcryR382toTQ";
+const SB_HEADERS = {
+  "Content-Type": "application/json",
+  apikey: SB_KEY,
+  Authorization: `Bearer ${SB_KEY}`,
+};
+
+/** Read a value from nexora_config in Supabase */
+async function sbRead(key) {
+  try {
+    const url = `${SB_URL}/rest/v1/nexora_config?key=eq.${encodeURIComponent(key)}&select=data`;
+    const r = await fetch(url, { headers: SB_HEADERS });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return rows.length > 0 ? rows[0].data : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Write (upsert) a value to nexora_config in Supabase */
+async function sbWrite(key, data) {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/nexora_config`, {
+      method: "POST",
+      headers: { ...SB_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ key, data, updated_at: new Date().toISOString() }),
+    });
+    return r.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+/** Read a user pref from nexora_user_prefs */
+async function sbReadPref(key) {
+  try {
+    const url = `${SB_URL}/rest/v1/nexora_user_prefs?key=eq.${encodeURIComponent(key)}&select=value`;
+    const r = await fetch(url, { headers: SB_HEADERS });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return rows.length > 0 ? rows[0].value : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Write a user pref to nexora_user_prefs */
+async function sbWritePref(key, value) {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/nexora_user_prefs`, {
+      method: "POST",
+      headers: { ...SB_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ key, value, updated_at: new Date().toISOString() }),
+    });
+    return r.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+/** Read all user prefs */
+async function sbReadAllPrefs() {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/nexora_user_prefs?select=key,value,updated_at`, {
+      headers: SB_HEADERS,
+    });
+    if (!r.ok) return [];
+    return r.json();
+  } catch (_) {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
 // ZARA Utrecht — Staff / Schedule / Weekly-plan CRUD handlers
 // ---------------------------------------------------------------------------
 
-/** Thin JSON file read helper with error guard */
+/** Read JSON — Supabase first, then local file fallback */
 async function readJSON(filePath) {
+  const key = path.basename(filePath);
+  const sbData = await sbRead(key);
+  if (sbData !== null) return sbData;
+
+  // Local fallback (dev without Supabase, or first boot)
   if (IS_VERCEL) {
-    const tmp = path.join("/tmp/nexora-data", path.basename(filePath));
+    const tmp = path.join("/tmp/nexora-data", key);
     try {
       return JSON.parse(await fs.promises.readFile(tmp, "utf8"));
     } catch (_) {}
@@ -1086,11 +1172,18 @@ async function readJSON(filePath) {
     return null;
   }
 }
+
+/** Write JSON — Supabase primary, local file as fallback */
 async function writeJSON(filePath, data) {
+  const key = path.basename(filePath);
+  const ok = await sbWrite(key, data);
+  if (ok) return;
+
+  // Fallback to file (local dev or Supabase unavailable)
   if (IS_VERCEL) {
     await fs.promises.mkdir("/tmp/nexora-data", { recursive: true });
     await fs.promises.writeFile(
-      path.join("/tmp/nexora-data", path.basename(filePath)),
+      path.join("/tmp/nexora-data", key),
       JSON.stringify(data, null, 2),
       "utf8",
     );
@@ -1831,6 +1924,46 @@ async function requestHandler(req, res) {
     }
     if (url.pathname === "/api/zara/sunday/chat" && req.method === "POST") {
       return await handleSundayChat(req, res);
+    }
+
+    // ── Cloud Sync endpoints ──────────────────────────────────────────────
+    if (url.pathname === "/api/sync/status") {
+      return sendJSON(res, 200, {
+        supabase: !!(SB_URL && SB_KEY),
+        supabaseUrl: SB_URL,
+        serverTime: new Date().toISOString(),
+        version: "1.0",
+      });
+    }
+    if (url.pathname === "/api/sync/prefs") {
+      if (req.method === "GET") {
+        const prefs = await sbReadAllPrefs();
+        return sendJSON(res, 200, { prefs });
+      }
+      if (req.method === "POST") {
+        let body;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch {
+          body = {};
+        }
+        const { key, value } = body;
+        if (!key) return sendJSON(res, 400, { error: "key required" });
+        const ok = await sbWritePref(key, value);
+        return sendJSON(res, ok ? 200 : 500, { ok });
+      }
+    }
+    if (url.pathname === "/api/sync/prefs/bulk" && req.method === "POST") {
+      let body;
+      try {
+        body = JSON.parse(await readBody(req));
+      } catch {
+        body = {};
+      }
+      const { prefs } = body; // array of {key, value}
+      if (!Array.isArray(prefs)) return sendJSON(res, 400, { error: "prefs[] required" });
+      const results = await Promise.all(prefs.map(({ key, value }) => sbWritePref(key, value)));
+      return sendJSON(res, 200, { ok: true, saved: results.filter(Boolean).length });
     }
 
     return serveStatic(req, res);
