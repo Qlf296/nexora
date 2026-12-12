@@ -1908,7 +1908,6 @@ function loadDailyLifeFrame() {
   if (!frame) return;
   frame.style.display = "block";
   frame.style.width = "100%";
-  frame.style.height = "100%";
   frame.style.border = "none";
   if (!frame.getAttribute("src") && frame.dataset.src) {
     frame.src = frame.dataset.src;
