@@ -292,6 +292,8 @@ body.light .sidebar { background: rgba(246,247,251,.98); }
 
 .page { display: none; padding: 18px; animation: pageIn .2s ease; }
 .page.active { display: block; }
+#page-life { padding: 0; height: calc(100dvh - 60px); overflow: hidden; }
+#page-life .zara-iframe { height: 100%; min-height: 0; }
 
 @media (min-width: 768px) {
   .page { padding: 28px 36px; max-width: 960px; }

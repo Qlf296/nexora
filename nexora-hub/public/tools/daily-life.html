@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily Life — NEXORA</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f2f4f8;
+  --surface:rgba(255,255,255,0.72);
+  --surface-solid:#fff;
+  --border:rgba(0,0,0,0.08);
+  --text:#1a1d23;
+  --text2:#5a5f6b;
+  --text3:#9ba3af;
+  --accent:#2563eb;
+  --accent-light:#eff6ff;
+  --green:#16a34a;--green-bg:#f0fdf4;
+  --amber:#d97706;--amber-bg:#fffbeb;
+  --red:#dc2626;--red-bg:#fef2f2;
+  --purple:#7c3aed;--purple-bg:#f5f3ff;
+  --radius:16px;--radius-sm:10px;
+  --shadow:0 4px 24px rgba(0,0,0,0.07);
+  --shadow-sm:0 2px 8px rgba(0,0,0,0.06);
+  --blur:20px;
+  --font:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',sans-serif;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#0f1117;--surface:rgba(28,32,42,0.8);--surface-solid:#1c202a;
+    --border:rgba(255,255,255,0.08);--text:#f0f2f7;--text2:#9ba3af;--text3:#5a5f6b;
+    --accent-light:rgba(37,99,235,0.15);--green-bg:rgba(22,163,74,0.12);
+    --amber-bg:rgba(217,119,6,0.12);--red-bg:rgba(220,38,38,0.12);--purple-bg:rgba(124,58,237,0.12)}
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── LAYOUT ── */
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:68px;background:var(--surface);backdrop-filter:blur(var(--blur));border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:4px;flex-shrink:0;z-index:10}
+.main{flex:1;overflow-y:auto;padding:20px 24px;scroll-behavior:smooth}
+
+/* ── SIDEBAR NAV ── */
+.snav-btn{width:48px;height:48px;border:none;background:transparent;border-radius:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--text3);transition:all .15s;font-size:20px;padding:0;position:relative}
+.snav-btn span.lbl{font-size:9px;font-weight:600;letter-spacing:.3px;color:inherit}
+.snav-btn:hover{background:rgba(37,99,235,.1);color:var(--accent)}
+.snav-btn.active{background:var(--accent);color:#fff}
+.snav-btn.active span.lbl{color:#fff}
+.snav-sep{width:32px;height:1px;background:var(--border);margin:6px 0}
+
+/* ── SECTIONS ── */
+.section{display:none}
+.section.active{display:block}
+
+/* ── CARDS ── */
+.card{background:var(--surface);backdrop-filter:blur(var(--blur));border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow-sm);margin-bottom:16px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.card-title{font-size:14px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.6px}
+.card-actions{display:flex;gap:8px;align-items:center}
+
+/* ── PAGE HEADER ── */
+.page-head{margin-bottom:24px}
+.page-head h1{font-size:28px;font-weight:700;letter-spacing:-.5px;line-height:1.2}
+.page-head p{color:var(--text2);font-size:14px;margin-top:4px}
+
+/* ── GRID ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:680px){.grid-2,.grid-3{grid-template-columns:1fr}}
+
+/* ── STAT TILES ── */
+.stat-tile{background:var(--surface);backdrop-filter:blur(var(--blur));border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow-sm)}
+.stat-tile .ico{font-size:28px;margin-bottom:10px}
+.stat-tile .val{font-size:32px;font-weight:700;line-height:1}
+.stat-tile .lbl{font-size:12px;color:var(--text2);margin-top:4px;font-weight:500}
+.stat-tile .sub{font-size:11px;color:var(--text3);margin-top:3px}
+
+/* ── BRIEFING ── */
+.briefing-box{background:linear-gradient(135deg,rgba(37,99,235,0.08),rgba(124,58,237,0.06));border:1px solid rgba(37,99,235,0.15);border-radius:var(--radius);padding:20px 24px;margin-bottom:20px}
+.briefing-text{font-size:15px;line-height:1.65;color:var(--text)}
+.briefing-meta{font-size:11px;color:var(--text3);margin-top:10px;display:flex;align-items:center;gap:6px}
+.briefing-meta .dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block}
+
+/* ── TRANSPORT CARDS ── */
+.train-card{background:var(--surface);backdrop-filter:blur(var(--blur));border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;transition:all .15s}
+.train-card:hover{border-color:rgba(37,99,235,.3);transform:translateY(-1px)}
+.train-card.cancelled{opacity:.4;text-decoration:line-through}
+.train-time{font-size:22px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;min-width:52px}
+.train-delay{font-size:12px;color:var(--red);font-weight:600;margin-left:4px}
+.train-dest{font-size:13px;color:var(--text2);margin-top:3px}
+.train-info{text-align:right;min-width:60px}
+.train-platform{font-size:19px;font-weight:700;color:var(--accent)}
+.train-platform-lbl{font-size:10px;color:var(--text3);font-weight:500}
+.train-operator{font-size:10px;color:var(--text3);margin-top:2px}
+.source-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
+.src-live{background:var(--green-bg);color:var(--green)}
+.src-scheduled{background:var(--amber-bg);color:var(--amber)}
+.src-stale{background:var(--red-bg);color:var(--red)}
+
+/* ── WEATHER ── */
+.weather-hero{display:flex;align-items:center;gap:20px;margin-bottom:20px}
+.weather-emoji{font-size:64px;line-height:1;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.1))}
+.weather-temp-big{font-size:56px;font-weight:700;line-height:1;letter-spacing:-2px}
+.weather-desc-big{font-size:16px;color:var(--text2);margin-top:4px}
+.weather-loc-lbl{font-size:12px;color:var(--text3);margin-top:3px}
+.weather-stats{display:flex;gap:16px;margin-top:16px;flex-wrap:wrap}
+.weather-stat{display:flex;flex-direction:column;gap:2px}
+.weather-stat .w-val{font-size:15px;font-weight:600}
+.weather-stat .w-lbl{font-size:11px;color:var(--text3)}
+.hourly-scroll{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scroll-snap-type:x mandatory}
+.hourly-scroll::-webkit-scrollbar{height:3px}
+.hourly-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.hour-card{flex-shrink:0;background:var(--surface-solid);border:1px solid var(--border);border-radius:10px;padding:10px 12px;text-align:center;min-width:60px;scroll-snap-align:start}
+.hour-card .h-time{font-size:11px;color:var(--text3);font-weight:500}
+.hour-card .h-ico{font-size:18px;margin:4px 0}
+.hour-card .h-temp{font-size:13px;font-weight:600}
+.hour-card .h-rain{font-size:10px;color:var(--accent);margin-top:2px}
+.day-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+.day-row:last-child{border-bottom:none}
+.day-name{font-size:13px;font-weight:500;min-width:40px}
+.day-range{font-size:13px;font-weight:600;text-align:right}
+.day-range .mn{color:var(--text3);margin-left:8px;font-weight:400}
+
+/* ── NEWS ── */
+.news-article{padding:14px 0;border-bottom:1px solid var(--border)}
+.news-article:last-child{border-bottom:none}
+.news-article:first-child{padding-top:0}
+.news-headline{font-size:14px;font-weight:600;line-height:1.4;color:var(--text);text-decoration:none;cursor:pointer}
+.news-headline:hover{color:var(--accent)}
+.news-summary{font-size:12px;color:var(--text2);margin-top:5px;line-height:1.5}
+.news-meta{font-size:11px;color:var(--text3);margin-top:6px;display:flex;gap:12px}
+
+/* ── DISRUPTIONS ── */
+.dis-card{border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:10px;border-left:3px solid}
+.dis-STRIKE{background:var(--red-bg);border-color:var(--red)}
+.dis-DISRUPTION{background:var(--amber-bg);border-color:var(--amber)}
+.dis-ENGINEERING{background:var(--purple-bg);border-color:var(--purple)}
+.dis-DELAY{background:var(--amber-bg);border-color:var(--amber)}
+.dis-NOTICE{background:var(--accent-light);border-color:var(--accent)}
+.dis-title{font-size:13px;font-weight:600;line-height:1.4}
+.dis-desc{font-size:12px;color:var(--text2);margin-top:5px;line-height:1.5}
+.dis-meta{font-size:11px;color:var(--text3);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+.dis-type-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
+.type-STRIKE{background:var(--red-bg);color:var(--red)}
+.type-DISRUPTION{background:var(--amber-bg);color:var(--amber)}
+.type-ENGINEERING{background:var(--purple-bg);color:var(--purple)}
+.type-DELAY{background:var(--amber-bg);color:var(--amber)}
+.type-NOTICE{background:var(--accent-light);color:var(--accent)}
+
+/* ── TASKS ── */
+.task-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)}
+.task-row:last-child{border-bottom:none}
+.task-check{width:20px;height:20px;border:2px solid var(--border);border-radius:6px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s;background:transparent}
+.task-check.done{background:var(--green);border-color:var(--green);color:#fff}
+.task-title{flex:1;font-size:14px;line-height:1.4}
+.task-title.done{text-decoration:line-through;color:var(--text3)}
+.task-prio{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.prio-high{background:var(--red)}
+.prio-normal{background:var(--accent)}
+.prio-low{background:var(--text3)}
+.task-due{font-size:11px;color:var(--text3);flex-shrink:0}
+
+/* ── PLANNER ── */
+.planner-result{background:var(--accent-light);border:1px solid rgba(37,99,235,0.2);border-radius:var(--radius-sm);padding:16px;margin-top:16px}
+.planner-timeline{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.planner-step{display:flex;gap:12px;align-items:flex-start}
+.planner-time{font-size:14px;font-weight:700;min-width:52px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.planner-desc{font-size:13px;color:var(--text2);line-height:1.4}
+
+/* ── SETTINGS ── */
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border)}
+.setting-row:last-child{border-bottom:none}
+.setting-label{font-size:14px;font-weight:500}
+.setting-desc{font-size:12px;color:var(--text3);margin-top:3px}
+.setting-ctrl{flex-shrink:0}
+
+/* ── INPUTS ── */
+input,select,textarea{font-family:var(--font);font-size:13px;background:var(--surface-solid);border:1.5px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);outline:none;width:100%;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.form-row{margin-bottom:14px}
+.form-row label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:480px){.form-grid{grid-template-columns:1fr}}
+.form-full{grid-column:1/-1}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{filter:brightness(1.1)}
+.btn-secondary{background:var(--surface-solid);border:1.5px solid var(--border);color:var(--text)}
+.btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+.btn-danger{background:var(--red-bg);color:var(--red);border:1px solid rgba(220,38,38,.2)}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:7px}
+.btn-icon{width:32px;height:32px;padding:0;border-radius:8px;justify-content:center}
+
+/* ── TABS ── */
+.tab-row{display:flex;gap:4px;margin-bottom:20px;overflow-x:auto;border-bottom:1.5px solid var(--border);padding-bottom:-1px}
+.tab{padding:9px 14px;border:none;background:transparent;cursor:pointer;font-size:13px;font-weight:600;color:var(--text3);border-bottom:2.5px solid transparent;margin-bottom:-1.5px;white-space:nowrap;font-family:var(--font);transition:all .15s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab:hover:not(.active){color:var(--text)}
+
+/* ── ROUTE SELECTOR ── */
+.route-selector{display:flex;gap:8px;margin-bottom:20px;overflow-x:auto;padding-bottom:4px}
+.route-btn{background:var(--surface-solid);border:1.5px solid var(--border);border-radius:20px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .15s;color:var(--text2);font-family:var(--font)}
+.route-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.route-btn:hover:not(.active){border-color:var(--accent);color:var(--accent)}
+
+/* ── LOADING / EMPTY ── */
+.loading{display:flex;align-items:center;gap:8px;color:var(--text3);font-size:13px;padding:20px}
+.spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:32px;color:var(--text3);font-size:14px}
+.empty .ico{font-size:32px;margin-bottom:8px}
+
+/* ── ALERTS ── */
+.alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:var(--radius-sm);font-size:13px;line-height:1.5;margin-bottom:12px}
+.alert-info{background:var(--accent-light);border:1px solid rgba(37,99,235,.15)}
+.alert-warn{background:var(--amber-bg);border:1px solid rgba(217,119,6,.2)}
+.alert-ok{background:var(--green-bg);border:1px solid rgba(22,163,74,.2)}
+.alert-err{background:var(--red-bg);border:1px solid rgba(220,38,38,.2)}
+
+/* ── CAT FILTER PILLS ── */
+.cat-pills{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.cat-pill{padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid var(--border);background:transparent;color:var(--text2);font-family:var(--font);transition:all .15s}
+.cat-pill.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s;padding:16px}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal-box{background:var(--surface-solid);border-radius:var(--radius);padding:24px;width:100%;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,0.2);transform:translateY(10px);transition:transform .2s}
+.modal-overlay.open .modal-box{transform:translateY(0)}
+.modal-title{font-size:17px;font-weight:700;margin-bottom:20px}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+
+/* ── REFRESH INDICATOR ── */
+.refresh-row{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.last-update{font-size:11px;color:var(--text3);flex:1}
+.refresh-btn{background:transparent;border:1.5px solid var(--border);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12px;color:var(--text2);display:flex;align-items:center;gap:5px;font-family:var(--font);transition:all .15s}
+.refresh-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── MY DAY ── */
+.myday-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+@media(max-width:680px){.myday-grid{grid-template-columns:1fr}}
+.myday-date{font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px}
+.myday-day{font-size:28px;font-weight:700;margin-bottom:16px;letter-spacing:-.5px}
+
+/* ── UTILITY ── */
+.mt8{margin-top:8px}
+.mt12{margin-top:12px}
+.mt16{margin-top:16px}
+.mt20{margin-top:20px}
+.mb8{margin-bottom:8px}
+.flex{display:flex}.items-center{align-items:center}.gap8{gap:8px}.gap12{gap:12px}
+.flex-1{flex:1}.text-right{text-align:right}
+.fw600{font-weight:600}.fs11{font-size:11px}.fs12{font-size:12px}.fs13{font-size:13px}
+.color-text2{color:var(--text2)}.color-text3{color:var(--text3)}.color-accent{color:var(--accent)}
+.color-green{color:var(--green)}.color-red{color:var(--red)}.color-amber{color:var(--amber)}
+.inline-add{display:flex;gap:8px;margin-top:10px;align-items:center}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ── SIDEBAR ── -->
+<nav class="sidebar">
+  <button class="snav-btn active" data-sec="myday" title="My Day">
+    <span>🌅</span><span class="lbl">Day</span>
+  </button>
+  <button class="snav-btn" data-sec="commute" title="Commute">
+    <span>🚆</span><span class="lbl">Train</span>
+  </button>
+  <button class="snav-btn" data-sec="disruptions" title="Disruptions">
+    <span>⚠️</span><span class="lbl">Alerts</span>
+  </button>
+  <button class="snav-btn" data-sec="weather" title="Weather">
+    <span>🌤</span><span class="lbl">Sky</span>
+  </button>
+  <div class="snav-sep"></div>
+  <button class="snav-btn" data-sec="news" title="News">
+    <span>📰</span><span class="lbl">News</span>
+  </button>
+  <button class="snav-btn" data-sec="planner" title="Planner">
+    <span>🕐</span><span class="lbl">Plan</span>
+  </button>
+  <button class="snav-btn" data-sec="tasks" title="Tasks">
+    <span>✅</span><span class="lbl">Tasks</span>
+  </button>
+  <div class="snav-sep"></div>
+  <button class="snav-btn" data-sec="settings" title="Settings" style="margin-top:auto">
+    <span>⚙️</span><span class="lbl">Set</span>
+  </button>
+</nav>
+
+<!-- ── MAIN CONTENT ── -->
+<main class="main">
+
+<!-- ── MY DAY ── -->
+<div class="section active" id="sec-myday">
+  <div class="page-head">
+    <div class="myday-date" id="dayLabel">Saturday, 7 December</div>
+    <div class="myday-day" id="dayGreeting">Good morning</div>
+  </div>
+
+  <div id="briefingBox" class="briefing-box">
+    <div class="loading"><div class="spinner"></div>Generating your daily briefing…</div>
+  </div>
+
+  <div class="myday-grid">
+    <!-- Weather snapshot -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">☁ Weather</span>
+        <span id="myDayWeatherLoc" class="fs11 color-text3"></span>
+      </div>
+      <div id="myDayWeather"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+
+    <!-- Next train -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🚆 Next Train</span>
+        <button class="btn btn-secondary btn-sm" onclick="loadCommute()">↺</button>
+      </div>
+      <div id="myDayTrain"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+
+    <!-- Tasks today -->
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-header">
+        <span class="card-title">✅ Tasks Today</span>
+        <button class="btn btn-primary btn-sm" onclick="openAddTask()">+ Add</button>
+      </div>
+      <div id="myDayTasks"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── COMMUTE ── -->
+<div class="section" id="sec-commute">
+  <div class="page-head">
+    <h1>Commute</h1>
+    <p>Live Dutch public transport departures</p>
+  </div>
+
+  <div class="route-selector" id="routeSelector">
+    <div class="loading"><div class="spinner"></div></div>
+  </div>
+
+  <div class="refresh-row">
+    <span class="last-update" id="depLastUpdate">—</span>
+    <button class="refresh-btn" onclick="loadCommute()">↺ Refresh</button>
+  </div>
+
+  <div id="sourceNotice"></div>
+  <div id="trainList"><div class="loading"><div class="spinner"></div>Loading departures…</div></div>
+
+  <div class="card mt16">
+    <div class="card-header">
+      <span class="card-title">Route details</span>
+    </div>
+    <div id="routeDetail" class="color-text2 fs13">Select a route above to see departures.</div>
+  </div>
+</div>
+
+<!-- ── DISRUPTIONS ── -->
+<div class="section" id="sec-disruptions">
+  <div class="page-head">
+    <h1>Alerts & Disruptions</h1>
+    <p>Strikes, disruptions, and engineering works on your routes</p>
+  </div>
+
+  <div class="refresh-row">
+    <span class="last-update" id="disLastUpdate">—</span>
+    <button class="refresh-btn" onclick="loadDisruptions()">↺ Refresh</button>
+  </div>
+
+  <div id="strikeBanner"></div>
+  <div id="disList"><div class="loading"><div class="spinner"></div>Checking disruptions…</div></div>
+</div>
+
+<!-- ── WEATHER ── -->
+<div class="section" id="sec-weather">
+  <div class="page-head">
+    <h1>Weather</h1>
+    <p>Current conditions and 7-day forecast</p>
+  </div>
+
+  <div class="tab-row" id="weatherLocTabs">
+    <button class="tab active" data-loc="home">🏠 Home (Arnhem)</button>
+    <button class="tab" data-loc="work">🏢 Work (Utrecht)</button>
+  </div>
+
+  <div id="weatherMain"><div class="loading"><div class="spinner"></div>Loading weather…</div></div>
+</div>
+
+<!-- ── NEWS ── -->
+<div class="section" id="sec-news">
+  <div class="page-head">
+    <h1>News</h1>
+    <p>Latest headlines from trusted sources</p>
+  </div>
+
+  <div class="cat-pills">
+    <button class="cat-pill active" data-cat="nl">🇳🇱 Netherlands</button>
+    <button class="cat-pill" data-cat="world">🌍 World</button>
+    <button class="cat-pill" data-cat="tech">💻 Tech & AI</button>
+    <button class="cat-pill" data-cat="biz">📈 Business</button>
+  </div>
+
+  <div class="refresh-row">
+    <span class="last-update" id="newsLastUpdate">—</span>
+    <button class="refresh-btn" onclick="loadNews(currentNewsCat)">↺ Refresh</button>
+  </div>
+
+  <div class="card">
+    <div id="newsList"><div class="loading"><div class="spinner"></div>Loading news…</div></div>
+  </div>
+</div>
+
+<!-- ── PLANNER ── -->
+<div class="section" id="sec-planner">
+  <div class="page-head">
+    <h1>Smart Departure Planner</h1>
+    <p>Calculate exactly when to leave home</p>
+  </div>
+
+  <div class="card">
+    <div class="form-grid">
+      <div class="form-row">
+        <label>Desired Arrival Time</label>
+        <input type="time" id="pl-arrival" value="09:00">
+      </div>
+      <div class="form-row">
+        <label>Walk to Station (min)</label>
+        <input type="number" id="pl-walk" value="10" min="1" max="60">
+      </div>
+      <div class="form-row">
+        <label>Safety Buffer (min)</label>
+        <input type="number" id="pl-buffer" value="5" min="0" max="30">
+      </div>
+      <div class="form-row">
+        <label>Route</label>
+        <select id="pl-route"></select>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="calculatePlan()">Calculate Departure ▸</button>
+
+    <div id="plannerResult" style="display:none" class="planner-result">
+      <div class="fw600 fs13 color-accent">📋 Recommended Schedule</div>
+      <div class="planner-timeline" id="plannerTimeline"></div>
+    </div>
+  </div>
+
+  <div class="card mt16">
+    <div class="card-title mb8">Today's Trains for Selected Route</div>
+    <div id="plannerTrains"><div class="color-text3 fs13">Calculate a plan above to see matching trains.</div></div>
+  </div>
+</div>
+
+<!-- ── TASKS ── -->
+<div class="section" id="sec-tasks">
+  <div class="page-head">
+    <h1>Tasks</h1>
+    <p>Your personal to-do list</p>
+  </div>
+
+  <div class="tab-row">
+    <button class="tab active" data-tasks-tab="all">All</button>
+    <button class="tab" data-tasks-tab="today">Today</button>
+    <button class="tab" data-tasks-tab="high">High Priority</button>
+    <button class="tab" data-tasks-tab="done">Done</button>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title" id="tasksTabTitle">All Tasks</span>
+      <button class="btn btn-primary btn-sm" onclick="openAddTask()">+ New Task</button>
+    </div>
+    <div id="tasksList"></div>
+  </div>
+</div>
+
+<!-- ── SETTINGS ── -->
+<div class="section" id="sec-settings">
+  <div class="page-head">
+    <h1>Settings</h1>
+    <p>Configure your routes, locations and preferences</p>
+  </div>
+
+  <!-- Locations -->
+  <div class="card">
+    <div class="card-title mb8">📍 Locations</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>Home City</label>
+        <input id="set-home-name" placeholder="Arnhem">
+      </div>
+      <div class="form-row">
+        <label>Home Lat, Lon</label>
+        <input id="set-home-latlon" placeholder="51.9851, 5.8987">
+      </div>
+      <div class="form-row">
+        <label>Work City</label>
+        <input id="set-work-name" placeholder="Utrecht">
+      </div>
+      <div class="form-row">
+        <label>Work Lat, Lon</label>
+        <input id="set-work-latlon" placeholder="52.0908, 5.1222">
+      </div>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="saveLocations()">Save Locations</button>
+  </div>
+
+  <!-- Saved Routes -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">🚆 Saved Routes</span>
+      <button class="btn btn-primary btn-sm" onclick="openAddRoute()">+ Add Route</button>
+    </div>
+    <div id="routesList"><div class="loading"><div class="spinner"></div></div></div>
+  </div>
+
+  <!-- NS API -->
+  <div class="card">
+    <div class="card-title mb8">🔑 NS API (optional)</div>
+    <p class="fs12 color-text2 mb8">Without a key, the system uses OVapi (free). Set <code>NS_API_KEY</code> in your Vercel environment for NS live data.</p>
+    <div class="alert alert-info">
+      <span>ℹ️</span>
+      <span>API keys are set server-side. Never put them in frontend code.</span>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<!-- ── MODALS ── -->
+<div class="modal-overlay" id="modal-task" onclick="closeModal('modal-task',event)">
+  <div class="modal-box">
+    <div class="modal-title" id="taskModalTitle">New Task</div>
+    <input type="hidden" id="task-edit-id">
+    <div class="form-row"><label>Title *</label><input id="task-title" placeholder="What needs to be done?"></div>
+    <div class="form-grid">
+      <div class="form-row"><label>Priority</label>
+        <select id="task-priority">
+          <option value="low">Low</option>
+          <option value="normal" selected>Normal</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Due Date</label><input type="date" id="task-due"></div>
+      <div class="form-row form-full"><label>Notes</label><textarea id="task-notes" rows="2" placeholder="Optional notes…"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-task')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTask()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-route" onclick="closeModal('modal-route',event)">
+  <div class="modal-box">
+    <div class="modal-title">Add Route</div>
+    <div class="form-row"><label>Route Name</label><input id="rt-name" placeholder="e.g. Morning Commute"></div>
+    <div class="form-grid">
+      <div class="form-row"><label>From Station</label><input id="rt-from-name" placeholder="Arnhem Centraal"></div>
+      <div class="form-row"><label>Station Code</label><input id="rt-from-code" placeholder="ARN"></div>
+      <div class="form-row"><label>To Station</label><input id="rt-to-name" placeholder="Utrecht Centraal"></div>
+      <div class="form-row"><label>Station Code</label><input id="rt-to-code" placeholder="UT"></div>
+      <div class="form-row"><label>Preferred Arrival</label><input type="time" id="rt-arrival"></div>
+      <div class="form-row"><label>Walk to Station (min)</label><input type="number" id="rt-walk" value="10" min="1" max="60"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-route')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveRoute()">Add Route</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const API = '';  // same origin
+const $ = id => document.getElementById(id);
+
+// ── STATE ──
+let prefs = {};
+let routes = [];
+let tasks = [];
+let currentRoute = null;
+let currentNewsCat = 'nl';
+let currentWeatherLoc = 'home';
+let currentTasksTab = 'all';
+let weatherCache = {};
+
+// ── WMO CODES ──
+const WMO = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Icy fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Showers',81:'Heavy showers',82:'Violent showers',95:'Thunderstorm'};
+const WMO_ICON = c => c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c<=55?'🌫️':c<=65?'🌧️':c<=75?'❄️':c<=82?'🌦️':'⛈️';
+
+// ── NAVIGATION ──
+document.querySelectorAll('.snav-btn[data-sec]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.snav-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    const sec = document.getElementById('sec-' + btn.dataset.sec);
+    if (sec) sec.classList.add('active');
+    switch(btn.dataset.sec) {
+      case 'myday': refreshMyDay(); break;
+      case 'commute': loadCommute(); break;
+      case 'disruptions': loadDisruptions(); break;
+      case 'weather': loadWeather(currentWeatherLoc); break;
+      case 'news': loadNews(currentNewsCat); break;
+      case 'planner': initPlanner(); break;
+      case 'tasks': loadTasks(); break;
+      case 'settings': loadSettings(); break;
+    }
+  });
+});
+
+// ── API HELPER ──
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, {
+    headers: {'Content-Type':'application/json'},
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  if (!r.ok) { const e = await r.json().catch(()=>({error:r.statusText})); throw new Error(e.error || r.statusText); }
+  return r.json();
+}
+
+// ── UTILS ──
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmt(iso) { if (!iso) return '—'; const d = new Date(iso); return d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}); }
+function fmtDate(iso) { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'}); }
+function ago(iso) { if (!iso) return ''; const d = Math.round((Date.now()-new Date(iso))/60000); return d<1?'just now':d<60?`${d}m ago`:`${Math.floor(d/60)}h ago`; }
+
+function openModal(id) { $(id).classList.add('open'); }
+function closeModal(id, e) { if (!e || e.target.classList.contains('modal-overlay') || e.type==='click'&&!e.target.closest('.modal-box')) $(id).classList.remove('open'); }
+
+function sourceBadge(src) {
+  const cls = src==='LIVE'?'src-live':src==='SCHEDULED'?'src-scheduled':'src-stale';
+  const dot = src==='LIVE'?'●':'◎';
+  return `<span class="source-badge ${cls}">${dot} ${src}</span>`;
+}
+
+// ── INIT ──
+async function init() {
+  setDayHeader();
+  try { prefs = await api('/api/life/prefs'); } catch(_) { prefs = {}; }
+  try { routes = await api('/api/life/routes'); } catch(_) { routes = []; }
+  try { tasks = await api('/api/life/tasks'); } catch(_) { tasks = []; }
+  currentRoute = routes.find(r=>r.is_default) || routes[0] || { name:'Arnhem → Utrecht', from_code:'ARN', to_code:'UT', walk_minutes:10, buffer_minutes:5 };
+  refreshMyDay();
+}
+
+function setDayHeader() {
+  const now = new Date();
+  const hours = now.getHours();
+  const greeting = hours<12?'Good morning':hours<17?'Good afternoon':'Good evening';
+  $('dayGreeting').textContent = greeting;
+  $('dayLabel').textContent = now.toLocaleDateString('en-US',{weekday:'long',day:'numeric',month:'long'});
+}
+
+// ── MY DAY ──
+async function refreshMyDay() {
+  setDayHeader();
+  loadBriefing();
+  loadMyDayWeather();
+  loadMyDayTrain();
+  loadMyDayTasks();
+}
+
+async function loadBriefing() {
+  $('briefingBox').innerHTML = `<div class="loading"><div class="spinner"></div>Generating briefing…</div>`;
+  try {
+    const data = await api('/api/life/briefing');
+    $('briefingBox').innerHTML = `
+      <div class="briefing-text">${esc(data.briefing)}</div>
+      <div class="briefing-meta">
+        <span class="dot"></span>
+        <span>Generated at ${new Date(data.generatedAt).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}</span>
+        ${data.disruptions?.length?`· <span style="color:var(--amber)">${data.disruptions.length} disruption notice${data.disruptions.length>1?'s':''}</span>`:''}
+      </div>`;
+  } catch(e) {
+    $('briefingBox').innerHTML = `<div class="briefing-text color-text3">Briefing unavailable — ${esc(e.message)}</div>`;
+  }
+}
+
+async function loadMyDayWeather() {
+  const loc = prefs.home_location || {name:'Arnhem',lat:51.9851,lon:5.8987};
+  $('myDayWeatherLoc').textContent = loc.name||'Arnhem';
+  try {
+    const url = `/api/life/weather?lat=${loc.lat||51.9851}&lon=${loc.lon||5.8987}&loc=${encodeURIComponent(loc.name||'Arnhem')}`;
+    const data = await api(url);
+    const c = data.current_weather||{};
+    const temp = c.temperature!=null?Math.round(c.temperature)+'°':'—';
+    const hi = data.daily?.temperature_2m_max?.[0]!=null?Math.round(data.daily.temperature_2m_max[0])+'°':'';
+    const lo = data.daily?.temperature_2m_min?.[0]!=null?Math.round(data.daily.temperature_2m_min[0])+'°':'';
+    const precip = data.hourly?.precipitation_probability?.[new Date().getHours()]??0;
+    $('myDayWeather').innerHTML = `
+      <div class="flex gap8 items-center">
+        <span style="font-size:36px">${WMO_ICON(c.weathercode||0)}</span>
+        <div>
+          <div style="font-size:28px;font-weight:700">${temp}</div>
+          <div class="fs12 color-text2">${WMO[c.weathercode||0]||'—'}</div>
+          ${hi?`<div class="fs11 color-text3">${hi} / ${lo} · 🌧 ${precip}%</div>`:''}
+        </div>
+      </div>`;
+    weatherCache.home = data;
+  } catch(e) {
+    $('myDayWeather').innerHTML = `<div class="color-text3 fs13">Weather unavailable</div>`;
+  }
+}
+
+async function loadMyDayTrain() {
+  const route = currentRoute || {from_code:'ARN',to_code:'UT'};
+  try {
+    const data = await api(`/api/life/departures?from=${route.from_code}&to=${route.to_code}&limit=2`);
+    const dep = data.departures?.[0];
+    if (!dep) { $('myDayTrain').innerHTML = `<div class="color-text3 fs13">No departures found</div>`; return; }
+    const delay = dep.delaySeconds>0?` <span class="train-delay">+${Math.round(dep.delaySeconds/60)}'</span>`:'';
+    const badge = sourceBadge(dep.source);
+    $('myDayTrain').innerHTML = `
+      <div class="mb8">${badge}</div>
+      <div style="font-size:28px;font-weight:700">${fmt(dep.expectedDeparture||dep.plannedDeparture)}${delay}</div>
+      <div class="fs13 color-text2">${esc(dep.direction)}</div>
+      <div class="fs11 color-text3 mt8">Spoor ${esc(dep.platform)} · ${esc(dep.operator)}</div>
+      ${data.departures[1]?`<div class="fs11 color-text3 mt8">Next: ${fmt(data.departures[1].plannedDeparture)}</div>`:''}`;
+  } catch(e) {
+    $('myDayTrain').innerHTML = `<div class="color-text3 fs13">Transport unavailable</div>`;
+  }
+}
+
+function loadMyDayTasks() {
+  const open = tasks.filter(t=>!t.done);
+  if (!open.length) {
+    $('myDayTasks').innerHTML = `<div class="empty"><div class="ico">✅</div>All caught up!</div>`;
+    return;
+  }
+  const sorted = [...open].sort((a,b)=>{
+    const po={high:0,normal:1,low:2};
+    return (po[a.priority]??1)-(po[b.priority]??1);
+  });
+  $('myDayTasks').innerHTML = sorted.slice(0,5).map(t=>renderTaskRow(t)).join('');
+  if (open.length>5) $('myDayTasks').innerHTML += `<div class="fs12 color-text3 mt8">+${open.length-5} more in Tasks tab</div>`;
+}
+
+// ── COMMUTE ──
+async function loadCommute() {
+  renderRouteSelector();
+  if (!currentRoute) { $('trainList').innerHTML = `<div class="empty">Configure routes in Settings.</div>`; return; }
+  $('depLastUpdate').textContent = 'Loading…';
+  $('trainList').innerHTML = `<div class="loading"><div class="spinner"></div>Fetching live departures…</div>`;
+  $('sourceNotice').innerHTML = '';
+  try {
+    const data = await api(`/api/life/departures?from=${currentRoute.from_code}&to=${currentRoute.to_code}&limit=8`);
+    $('depLastUpdate').textContent = `Updated ${ago(data.fetchedAt)} · ${data.provider||'—'}`;
+    if (data.source==='SCHEDULED') {
+      $('sourceNotice').innerHTML = `<div class="alert alert-warn"><span>⚠️</span><span>${esc(data.note||'Showing estimated schedule only.')}</span></div>`;
+    }
+    if (!data.departures?.length) {
+      $('trainList').innerHTML = `<div class="empty"><div class="ico">🚉</div>No departures found for this route.</div>`;
+      return;
+    }
+    $('trainList').innerHTML = data.departures.map(dep=>renderTrainCard(dep)).join('');
+    updateRouteDetail(currentRoute, data);
+  } catch(e) {
+    $('trainList').innerHTML = `<div class="alert alert-err"><span>⚠️</span><span>${esc(e.message)}</span></div>`;
+  }
+}
+
+function renderRouteSelector() {
+  const allRoutes = routes.length ? routes : [{id:'default',name:'Arnhem → Utrecht',from_code:'ARN',to_code:'UT',is_default:true}];
+  $('routeSelector').innerHTML = allRoutes.map(r=>
+    `<button class="route-btn${currentRoute?.id===r.id||(!currentRoute&&r.is_default)?' active':''}" onclick="selectRoute('${r.id}')">${esc(r.name)}</button>`
+  ).join('') + `<button class="route-btn" onclick="openAddRoute()">+ Add</button>`;
+}
+
+function selectRoute(id) {
+  const r = routes.find(x=>x.id===id);
+  if (r) { currentRoute = r; loadCommute(); }
+}
+
+function renderTrainCard(dep) {
+  const planned = fmt(dep.plannedDeparture);
+  const expected = fmt(dep.expectedDeparture||dep.plannedDeparture);
+  const delay = dep.delaySeconds>60?`<span class="train-delay">+${Math.round(dep.delaySeconds/60)}'</span>`:'';
+  const badge = sourceBadge(dep.source);
+  const cancelled = dep.cancelled?'cancelled':'';
+  return `
+  <div class="train-card ${cancelled}" style="margin-bottom:8px">
+    <div>${badge}</div>
+    <div style="flex:1;min-width:0">
+      <div class="flex items-center gap8">
+        <span class="train-time">${expected}</span>${delay}
+        ${dep.cancelled?'<span style="font-size:11px;color:var(--red);font-weight:700">CANCELLED</span>':''}
+      </div>
+      <div class="train-dest">${esc(dep.direction)}</div>
+      ${dep.trainNumber?`<div class="fs11 color-text3">${esc(dep.line||'IC')} ${esc(dep.trainNumber)}</div>`:''}
+    </div>
+    <div class="train-info">
+      <div class="train-platform">${esc(dep.platform)}</div>
+      <div class="train-platform-lbl">spoor</div>
+      <div class="train-operator">${esc(dep.operator)}</div>
+    </div>
+  </div>`;
+}
+
+function updateRouteDetail(route, data) {
+  $('routeDetail').innerHTML = `
+    <div class="flex gap8 items-center mb8">
+      <span class="fw600">${esc(route.from_station||route.from_code)}</span>
+      <span class="color-text3">→</span>
+      <span class="fw600">${esc(route.to_station||route.to_code)}</span>
+    </div>
+    <div class="fs12 color-text3">
+      Walk to station: ${route.walk_minutes||10} min
+      · Buffer: ${route.buffer_minutes||5} min
+      ${route.preferred_arrival?`· Preferred arrival: ${route.preferred_arrival}`:''}
+    </div>`;
+}
+
+// ── DISRUPTIONS ──
+async function loadDisruptions() {
+  $('disLastUpdate').textContent = 'Loading…';
+  $('disList').innerHTML = `<div class="loading"><div class="spinner"></div>Checking transport alerts…</div>`;
+  $('strikeBanner').innerHTML = '';
+  try {
+    const data = await api('/api/life/disruptions');
+    $('disLastUpdate').textContent = `Updated ${ago(data.fetchedAt)}`;
+    if (data.strikeSummary==='STRIKE_DETECTED') {
+      $('strikeBanner').innerHTML = `<div class="dis-card dis-STRIKE" style="margin-bottom:16px">
+        <div style="font-size:14px;font-weight:700;color:var(--red)">🚨 STRIKE DETECTED</div>
+        <div class="fs12 color-text2 mt8">Industrial action has been announced. Verify with NS or your carrier.</div>
+      </div>`;
+    } else {
+      $('strikeBanner').innerHTML = `<div class="alert alert-ok mb8"><span>✅</span><span>No verified strike announcements found at this time.</span></div>`;
+    }
+    if (!data.disruptions?.length) {
+      $('disList').innerHTML = `<div class="empty"><div class="ico">🟢</div>No disruptions reported.</div>`;
+      return;
+    }
+    $('disList').innerHTML = data.disruptions.map(d=>`
+      <div class="dis-card dis-${d.type}">
+        <div class="flex items-center gap8 mb8">
+          <span class="dis-type-badge type-${d.type}">${d.type}</span>
+          <span class="fs11 color-text3">${d.source}</span>
+        </div>
+        <div class="dis-title">${esc(d.title)}</div>
+        ${d.description?`<div class="dis-desc">${esc(d.description)}</div>`:''}
+        <div class="dis-meta">
+          ${d.pubDate?`<span>${fmtDate(d.pubDate)}</span>`:''}
+          ${d.link?`<a href="${esc(d.link)}" target="_blank" style="color:var(--accent)">Source →</a>`:''}
+        </div>
+      </div>`).join('');
+  } catch(e) {
+    $('disList').innerHTML = `<div class="alert alert-err"><span>⚠️</span><span>${esc(e.message)}</span></div>`;
+  }
+}
+
+// ── WEATHER ──
+document.querySelectorAll('[data-loc]').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('[data-loc]').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    currentWeatherLoc = tab.dataset.loc;
+    loadWeather(currentWeatherLoc);
+  });
+});
+
+async function loadWeather(locKey) {
+  if (weatherCache[locKey] && (Date.now()-new Date(weatherCache[locKey].fetchedAt).getTime())<300000) {
+    renderWeatherFull(weatherCache[locKey]);
+    return;
+  }
+  $('weatherMain').innerHTML = `<div class="loading"><div class="spinner"></div>Loading weather…</div>`;
+  const def = locKey==='work'
+    ? {name:'Utrecht',lat:52.0908,lon:5.1222}
+    : {name:'Arnhem',lat:51.9851,lon:5.8987};
+  const loc = prefs[locKey==='work'?'work_location':'home_location'] || def;
+  try {
+    const data = await api(`/api/life/weather?lat=${loc.lat}&lon=${loc.lon}&loc=${encodeURIComponent(loc.name)}`);
+    weatherCache[locKey] = data;
+    renderWeatherFull(data);
+  } catch(e) {
+    $('weatherMain').innerHTML = `<div class="alert alert-err"><span>⚠️</span><span>${esc(e.message)}</span></div>`;
+  }
+}
+
+function renderWeatherFull(data) {
+  const c = data.current_weather||{};
+  const h = data.hourly||{};
+  const d = data.daily||{};
+  const now = new Date();
+  const curHour = now.getHours();
+  const feelsLike = h.apparent_temperature?.[curHour];
+  const humidity = h.relativehumidity_2m?.[curHour];
+  const uv = h.uv_index?.[curHour];
+  const precip = h.precipitation_probability?.[curHour];
+
+  // Build hourly (next 12h)
+  const hours = [];
+  for (let i=curHour;i<Math.min(curHour+12,(h.time||[]).length);i++) {
+    if (!h.time?.[i]) break;
+    const t = new Date(h.time[i]);
+    hours.push(`<div class="hour-card">
+      <div class="h-time">${t.getHours().toString().padStart(2,'0')}:00</div>
+      <div class="h-ico">${WMO_ICON(c.weathercode||0)}</div>
+      <div class="h-temp">${h.temperature_2m?.[i]!=null?Math.round(h.temperature_2m[i])+'°':'—'}</div>
+      <div class="h-rain">${(h.precipitation_probability?.[i]??0)}%</div>
+    </div>`);
+  }
+
+  // 7-day forecast
+  const days = (d.time||[]).slice(0,7).map((t,i)=>{
+    const dt = new Date(t);
+    const mx = d.temperature_2m_max?.[i]!=null?Math.round(d.temperature_2m_max[i]):'—';
+    const mn = d.temperature_2m_min?.[i]!=null?Math.round(d.temperature_2m_min[i]):'—';
+    const wc = d.weathercode?.[i]||0;
+    const rain = d.precipitation_probability_max?.[i]??0;
+    return `<div class="day-row">
+      <span class="day-name">${i===0?'Today':dt.toLocaleDateString('en-US',{weekday:'short'})}</span>
+      <span style="font-size:16px">${WMO_ICON(wc)}</span>
+      <span class="fs12 color-text3">${rain}% 🌧</span>
+      <span class="day-range">${mx}°<span class="mn">${mn}°</span></span>
+    </div>`;
+  });
+
+  const sunrise = d.sunrise?.[0]?new Date(d.sunrise[0]).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):'—';
+  const sunset = d.sunset?.[0]?new Date(d.sunset[0]).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):'—';
+
+  $('weatherMain').innerHTML = `
+    <div class="card">
+      <div class="weather-hero">
+        <div class="weather-emoji">${WMO_ICON(c.weathercode||0)}</div>
+        <div>
+          <div class="weather-temp-big">${c.temperature!=null?Math.round(c.temperature)+'°':'—'}</div>
+          <div class="weather-desc-big">${WMO[c.weathercode||0]||'—'}</div>
+          <div class="weather-loc-lbl">📍 ${esc(data.location)} · ${c.is_day!==0?'Daytime':'Night'}</div>
+        </div>
+      </div>
+      <div class="weather-stats">
+        ${feelsLike!=null?`<div class="weather-stat"><div class="w-val">${Math.round(feelsLike)}°</div><div class="w-lbl">Feels like</div></div>`:''}
+        ${c.windspeed!=null?`<div class="weather-stat"><div class="w-val">${c.windspeed} km/h</div><div class="w-lbl">Wind</div></div>`:''}
+        ${humidity!=null?`<div class="weather-stat"><div class="w-val">${humidity}%</div><div class="w-lbl">Humidity</div></div>`:''}
+        ${uv!=null?`<div class="weather-stat"><div class="w-val">${uv}</div><div class="w-lbl">UV Index</div></div>`:''}
+        ${precip!=null?`<div class="weather-stat"><div class="w-val">${precip}%</div><div class="w-lbl">Rain chance</div></div>`:''}
+        <div class="weather-stat"><div class="w-val">🌅 ${sunrise}</div><div class="w-lbl">Sunrise</div></div>
+        <div class="weather-stat"><div class="w-val">🌇 ${sunset}</div><div class="w-lbl">Sunset</div></div>
+      </div>
+    </div>
+    ${hours.length?`<div class="card"><div class="card-title mb8">Hourly Forecast</div><div class="hourly-scroll">${hours.join('')}</div></div>`:''}
+    ${days.length?`<div class="card"><div class="card-title mb8">7-Day Forecast</div>${days.join('')}</div>`:''}
+    <div class="fs11 color-text3" style="text-align:right;margin-top:8px">Source: Open-Meteo (open-meteo.com) · Updated ${ago(data.fetchedAt)}</div>`;
+}
+
+// ── NEWS ──
+document.querySelectorAll('[data-cat]').forEach(pill=>{
+  pill.addEventListener('click',()=>{
+    document.querySelectorAll('[data-cat]').forEach(p=>p.classList.remove('active'));
+    pill.classList.add('active');
+    currentNewsCat = pill.dataset.cat;
+    loadNews(currentNewsCat);
+  });
+});
+
+async function loadNews(cat) {
+  $('newsLastUpdate').textContent = 'Loading…';
+  $('newsList').innerHTML = `<div class="loading"><div class="spinner"></div>Fetching news…</div>`;
+  try {
+    const data = await api(`/api/life/news?cat=${cat}`);
+    $('newsLastUpdate').textContent = `${data.source} · Updated ${ago(data.fetchedAt)}`;
+    if (!data.articles?.length) {
+      $('newsList').innerHTML = `<div class="empty"><div class="ico">📰</div>No articles found.</div>`;
+      return;
+    }
+    $('newsList').innerHTML = data.articles.map(a=>`
+      <div class="news-article">
+        <a class="news-headline" href="${esc(a.link||'#')}" target="_blank" rel="noopener">${esc(a.title)}</a>
+        ${a.summary?`<div class="news-summary">${esc(a.summary)}</div>`:''}
+        <div class="news-meta">
+          <span>${esc(a.source)}</span>
+          ${a.pubDate?`<span>${fmtDate(a.pubDate)}</span>`:''}
+        </div>
+      </div>`).join('');
+  } catch(e) {
+    $('newsList').innerHTML = `<div class="alert alert-err"><span>⚠️</span><span>${esc(e.message)}</span></div>`;
+  }
+}
+
+// ── PLANNER ──
+async function initPlanner() {
+  const sel = $('pl-route');
+  sel.innerHTML = routes.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')
+    || `<option value="default">Arnhem → Utrecht</option>`;
+  const def = routes.find(r=>r.is_default)||routes[0];
+  if (def) {
+    sel.value = def.id;
+    $('pl-walk').value = def.walk_minutes||10;
+    $('pl-buffer').value = def.buffer_minutes||5;
+    if (def.preferred_arrival) $('pl-arrival').value = def.preferred_arrival;
+  }
+}
+
+async function calculatePlan() {
+  const arrivalStr = $('pl-arrival').value;
+  const walk = parseInt($('pl-walk').value)||10;
+  const buffer = parseInt($('pl-buffer').value)||5;
+  const routeId = $('pl-route').value;
+  const route = routes.find(r=>r.id===routeId)||currentRoute||{from_code:'ARN',to_code:'UT'};
+
+  if (!arrivalStr) return;
+
+  // Calculate recommended departure
+  const now = new Date();
+  const [ah,am] = arrivalStr.split(':').map(Number);
+  const arrival = new Date(now);
+  arrival.setHours(ah,am,0,0);
+  if (arrival < now) arrival.setDate(arrival.getDate()+1);
+
+  // Fetch trains
+  $('plannerResult').style.display = 'block';
+  $('plannerTrains').innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
+  try {
+    const data = await api(`/api/life/departures?from=${route.from_code}&to=${route.to_code}&limit=10`);
+    const deps = data.departures||[];
+
+    // Find best train: dep + travel (assume ~40min ARN→UT) ≤ arrival, with buffer
+    const travelMin = 40;
+    const needDepartBy = new Date(arrival.getTime() - (travelMin+buffer)*60000);
+    const needAtStationBy = new Date(needDepartBy.getTime() - walk*60000);
+    const leaveHome = new Date(needAtStationBy);
+    const arriveStation = needAtStationBy;
+
+    // Best train = latest departure ≤ needDepartBy
+    const eligible = deps.filter(d=>{
+      const dt = new Date(d.expectedDeparture||d.plannedDeparture);
+      return dt <= needDepartBy && dt >= now;
+    });
+    const bestTrain = eligible.length ? eligible[eligible.length-1] : deps[0];
+
+    const tl = $('plannerTimeline');
+    const steps = [
+      {t:fmt(leaveHome.toISOString()),desc:`Leave home — walk ${walk} min to station`},
+      {t:fmt(arriveStation.toISOString()),desc:`Arrive at ${route.from_station||route.from_code}`},
+      {t:bestTrain?fmt(bestTrain.expectedDeparture||bestTrain.plannedDeparture):'—',desc:bestTrain?`Depart ${esc(bestTrain.direction)} · Spoor ${bestTrain.platform}`:'No suitable train found'},
+      {t:fmt(arrival.toISOString()),desc:`Arrive at ${route.to_station||route.to_code} (target)`},
+    ];
+    tl.innerHTML = steps.map(s=>`<div class="planner-step"><div class="planner-time">${s.t}</div><div class="planner-desc">${s.desc}</div></div>`).join('');
+
+    // Show all trains
+    $('plannerTrains').innerHTML = deps.map(d=>{
+      const dt = new Date(d.expectedDeparture||d.plannedDeparture);
+      const isBest = bestTrain && d===bestTrain;
+      return `<div class="train-card${isBest?' active':''}" style="margin-bottom:8px;${isBest?'border-color:var(--accent);background:var(--accent-light)':''}">
+        <div>
+          <div class="train-time">${fmt(d.expectedDeparture||d.plannedDeparture)}</div>
+          <div class="fs12 color-text2">${esc(d.direction)}</div>
+        </div>
+        <div class="train-info">
+          <div class="train-platform">${esc(d.platform)}</div>
+          <div class="train-platform-lbl">spoor</div>
+        </div>
+        ${isBest?'<div style="font-size:11px;color:var(--accent);font-weight:700">★ BEST</div>':''}
+      </div>`;
+    }).join('');
+  } catch(e) {
+    $('plannerTrains').innerHTML = `<div class="alert alert-err"><span>⚠️</span><span>${esc(e.message)}</span></div>`;
+  }
+}
+
+// ── TASKS ──
+document.querySelectorAll('[data-tasks-tab]').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('[data-tasks-tab]').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    currentTasksTab = tab.dataset.tasksTab;
+    renderTasks();
+  });
+});
+
+async function loadTasks() {
+  try { tasks = await api('/api/life/tasks'); } catch(_) {}
+  renderTasks();
+}
+
+function renderTasks() {
+  const labels = {all:'All Tasks',today:"Today's Tasks",high:'High Priority',done:'Completed'};
+  $('tasksTabTitle').textContent = labels[currentTasksTab]||'Tasks';
+  const today = new Date().toISOString().slice(0,10);
+  let filtered = tasks;
+  if (currentTasksTab==='done') filtered = tasks.filter(t=>t.done);
+  else if (currentTasksTab==='today') filtered = tasks.filter(t=>!t.done && (!t.due_date||t.due_date===today));
+  else if (currentTasksTab==='high') filtered = tasks.filter(t=>!t.done && t.priority==='high');
+  else filtered = tasks.filter(t=>!t.done);
+
+  if (!filtered.length) {
+    $('tasksList').innerHTML = `<div class="empty"><div class="ico">${currentTasksTab==='done'?'✅':'📋'}</div>No tasks here.</div>`;
+    return;
+  }
+  $('tasksList').innerHTML = filtered.map(t=>renderTaskRow(t)).join('');
+}
+
+function renderTaskRow(t) {
+  return `<div class="task-row" id="task-${t.id}">
+    <div class="task-check${t.done?' done':''}" onclick="toggleTask('${t.id}')">${t.done?'✓':''}</div>
+    <div class="task-prio prio-${t.priority||'normal'}"></div>
+    <div class="task-title${t.done?' done':''}">${esc(t.title)}</div>
+    ${t.due_date?`<div class="task-due">${fmtDate(t.due_date)}</div>`:''}
+    <button class="btn btn-secondary btn-sm btn-icon" onclick="editTask('${t.id}')">✎</button>
+    <button class="btn btn-danger btn-sm btn-icon" onclick="deleteTask('${t.id}')">×</button>
+  </div>`;
+}
+
+function openAddTask() {
+  $('taskModalTitle').textContent = 'New Task';
+  $('task-edit-id').value = '';
+  $('task-title').value = '';
+  $('task-priority').value = 'normal';
+  $('task-due').value = '';
+  $('task-notes').value = '';
+  openModal('modal-task');
+  setTimeout(()=>$('task-title').focus(),100);
+}
+
+function editTask(id) {
+  const t = tasks.find(x=>x.id===id);
+  if (!t) return;
+  $('taskModalTitle').textContent = 'Edit Task';
+  $('task-edit-id').value = id;
+  $('task-title').value = t.title;
+  $('task-priority').value = t.priority||'normal';
+  $('task-due').value = t.due_date||'';
+  $('task-notes').value = t.notes||'';
+  openModal('modal-task');
+}
+
+async function saveTask() {
+  const id = $('task-edit-id').value;
+  const title = $('task-title').value.trim();
+  if (!title) return;
+  const payload = { title, priority:$('task-priority').value, due_date:$('task-due').value||null, notes:$('task-notes').value };
+  try {
+    if (id) {
+      await api(`/api/life/tasks/${id}`,{method:'PATCH',body:payload});
+    } else {
+      const created = await api('/api/life/tasks',{method:'POST',body:payload});
+      tasks.push(created);
+    }
+    tasks = await api('/api/life/tasks');
+    closeModal('modal-task');
+    renderTasks();
+    loadMyDayTasks();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function toggleTask(id) {
+  const t = tasks.find(x=>x.id===id);
+  if (!t) return;
+  t.done = !t.done;
+  try {
+    await api(`/api/life/tasks/${id}`,{method:'PATCH',body:{done:t.done}});
+    renderTasks();
+    loadMyDayTasks();
+  } catch(e) {
+    t.done = !t.done;
+    renderTasks();
+  }
+}
+
+async function deleteTask(id) {
+  if (!confirm('Delete this task?')) return;
+  try {
+    await api(`/api/life/tasks/${id}`,{method:'DELETE'});
+    tasks = tasks.filter(x=>x.id!==id);
+    renderTasks();
+    loadMyDayTasks();
+  } catch(e) { alert('Error: '+e.message); }
+}
+
+// ── SETTINGS ──
+async function loadSettings() {
+  // Load location prefs
+  const home = prefs.home_location||{name:'Arnhem',lat:51.9851,lon:5.8987};
+  const work = prefs.work_location||{name:'Utrecht',lat:52.0908,lon:5.1222};
+  $('set-home-name').value = home.name||'';
+  $('set-home-latlon').value = home.lat&&home.lon?`${home.lat}, ${home.lon}`:'';
+  $('set-work-name').value = work.name||'';
+  $('set-work-latlon').value = work.lat&&work.lon?`${work.lat}, ${work.lon}`:'';
+  renderRoutesList();
+}
+
+async function saveLocations() {
+  const parsLL = s => { const p = s.split(',').map(x=>parseFloat(x.trim())); return p.length===2&&!isNaN(p[0])?{lat:p[0],lon:p[1]}:null; };
+  const homeLL = parsLL($('set-home-latlon').value)||{lat:51.9851,lon:5.8987};
+  const workLL = parsLL($('set-work-latlon').value)||{lat:52.0908,lon:5.1222};
+  const patch = {
+    home_location: {name:$('set-home-name').value||'Home',...homeLL},
+    work_location: {name:$('set-work-name').value||'Work',...workLL},
+  };
+  try {
+    await api('/api/life/prefs',{method:'PATCH',body:patch});
+    Object.assign(prefs, patch);
+    weatherCache = {};
+    alert('Locations saved!');
+  } catch(e) { alert('Error: '+e.message); }
+}
+
+function renderRoutesList() {
+  if (!routes.length) {
+    $('routesList').innerHTML = `<div class="empty"><div class="ico">🚆</div>No routes yet. Add your first route!</div>`;
+    return;
+  }
+  $('routesList').innerHTML = routes.map(r=>`
+    <div class="flex items-center gap8" style="padding:10px 0;border-bottom:1px solid var(--border)">
+      <div style="flex:1">
+        <div class="fs13 fw600">${esc(r.name)}</div>
+        <div class="fs11 color-text3">${esc(r.from_code)} → ${esc(r.to_code)} · Walk: ${r.walk_minutes}min</div>
+      </div>
+      ${r.is_default?'<span class="source-badge src-live">DEFAULT</span>':''}
+      <button class="btn btn-danger btn-sm" onclick="deleteRoute('${r.id}')">×</button>
+    </div>`).join('');
+}
+
+function openAddRoute() {
+  ['rt-name','rt-from-name','rt-from-code','rt-to-name','rt-to-code','rt-arrival'].forEach(id=>$(id).value='');
+  $('rt-walk').value = '10';
+  openModal('modal-route');
+}
+
+async function saveRoute() {
+  const from_code = $('rt-from-code').value.trim().toUpperCase();
+  const to_code = $('rt-to-code').value.trim().toUpperCase();
+  if (!from_code||!to_code) { alert('Station codes required'); return; }
+  try {
+    const created = await api('/api/life/routes',{method:'POST',body:{
+      name: $('rt-name').value.trim()||`${from_code} → ${to_code}`,
+      from_station: $('rt-from-name').value.trim()||from_code,
+      from_code,
+      to_station: $('rt-to-name').value.trim()||to_code,
+      to_code,
+      preferred_arrival: $('rt-arrival').value||null,
+      walk_minutes: parseInt($('rt-walk').value)||10,
+      buffer_minutes: 5,
+    }});
+    routes.push(created);
+    if (!currentRoute) currentRoute = created;
+    closeModal('modal-route');
+    renderRoutesList();
+    renderRouteSelector();
+  } catch(e) { alert('Error: '+e.message); }
+}
+
+async function deleteRoute(id) {
+  if (!confirm('Delete this route?')) return;
+  try {
+    await api(`/api/life/routes/${id}`,{method:'DELETE'});
+    routes = routes.filter(r=>r.id!==id);
+    if (currentRoute?.id===id) currentRoute = routes[0]||null;
+    renderRoutesList();
+    renderRouteSelector();
+  } catch(e) { alert('Error: '+e.message); }
+}
+
+// ── KEYBOARD ──
+document.addEventListener('keydown', e=>{
+  if (e.key==='Escape') {
+    ['modal-task','modal-route'].forEach(id=>{ if ($(id)?.classList.contains('open')) $(id).classList.remove('open'); });
+  }
+  if ((e.metaKey||e.ctrlKey)&&e.key==='Enter') {
+    if ($('modal-task')?.classList.contains('open')) saveTask();
+  }
+});
+
+// ── START ──
+init();
+</script>
+</body>
+</html>

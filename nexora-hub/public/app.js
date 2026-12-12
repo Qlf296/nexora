@@ -209,7 +209,7 @@ function onPageEnter(pageId) {
       renderWork();
       break;
     case "page-life":
-      renderLife();
+      loadDailyLifeFrame();
       break;
     case "page-auto":
       renderAuto();
@@ -236,7 +236,7 @@ el("refreshBiz")?.addEventListener("click", renderBiz);
 el("refreshIntel")?.addEventListener("click", renderIntel);
 el("refreshFin")?.addEventListener("click", renderFinance);
 el("refreshWork")?.addEventListener("click", renderWork);
-el("refreshLife")?.addEventListener("click", renderLife);
+el("refreshLife")?.addEventListener("click", loadDailyLifeFrame);
 
 el("refreshAudit")?.addEventListener("click", renderAuditLog);
 
@@ -1903,43 +1903,15 @@ async function renderWork() {
 
 // ══ DAILY LIFE ════════════════════════════════════════════════════════════
 
-async function renderLife() {
-  try {
-    const data = await apiFetch("/api/widgets/ns");
-    if (data.demo) {
-      el("nsTrains").innerHTML = `<div class="alert a-w" style="margin-bottom:0">
-        <span class="ai">ℹ️</span>
-        <span>${esc(data.note || "NS API non connectée.")}
-          <a href="#" onclick="document.querySelector('[data-page=page-mem]').click();return false" style="color:var(--ios)"> Configurer →</a>
-        </span>
-      </div>`;
-    } else {
-      renderNSTrainList(el("nsTrains"), data.departures || []);
-    }
-
-    const disBox = el("nsDisruptions");
-    if (disBox) {
-      const dis = data.disruptions || [];
-      disBox.innerHTML = dis.length
-        ? dis
-            .map(
-              (d) =>
-                `<div class="alert a-w" style="margin-bottom:6px"><span class="ai">🚧</span><span>${esc(d.title || d.description || JSON.stringify(d))}</span></div>`,
-            )
-            .join("")
-        : `<div class="alert a-ok" style="margin-bottom:0"><span class="ai">✅</span><span>Aucune perturbation connue sur Arnhem → Utrecht.</span></div>`;
-    }
-  } catch (e) {
-    el("nsTrains").innerHTML =
-      `<div class="alert a-d"><span class="ai">⚠️</span><span>NS inaccessible: ${esc(e.message)}</span></div>`;
-  }
-
-  try {
-    const data = await apiFetch("/api/widgets/weather");
-    renderWeather(data);
-  } catch (_) {
-    el("lifeWeather").innerHTML =
-      `<div class="alert a-d"><span class="ai">⚠️</span><span>Météo inaccessible.</span></div>`;
+function loadDailyLifeFrame() {
+  const frame = el("dailyLifeFrame");
+  if (!frame) return;
+  frame.style.display = "block";
+  frame.style.width = "100%";
+  frame.style.height = "100%";
+  frame.style.border = "none";
+  if (!frame.getAttribute("src") && frame.dataset.src) {
+    frame.src = frame.dataset.src;
   }
 }
 

@@ -837,6 +837,534 @@ async function handleWeatherWidget(req, res) {
 }
 
 // ---------------------------------------------------------------------------
+// DAILY LIFE API — Weather, Transport, News, Disruptions, Tasks, Routes
+// ---------------------------------------------------------------------------
+
+async function fetchText(url, opts = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const r = await fetch(url, { signal: controller.signal, ...opts });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseRSS(xml) {
+  const items = [];
+  const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+  let m;
+  while ((m = itemRegex.exec(xml)) !== null) {
+    const raw = m[1];
+    const get = (tag) => {
+      const r = new RegExp(
+        `<${tag}[^>]*><!\\[CDATA\\[([\\s\\S]*?)\\]\\]><\/${tag}>|<${tag}[^>]*>([\\s\\S]*?)<\/${tag}>`,
+        "i",
+      );
+      const found = r.exec(raw);
+      return found ? (found[1] || found[2] || "").trim() : "";
+    };
+    items.push({
+      title: get("title")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&#039;/g, "'")
+        .replace(/&quot;/g, '"'),
+      description: get("description")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .trim(),
+      link: get("link"),
+      pubDate: get("pubDate"),
+      guid: get("guid"),
+    });
+  }
+  return items;
+}
+
+function classifyDisruption(title = "") {
+  const t = title.toLowerCase();
+  if (t.includes("staking") || t.includes("strike") || t.includes("cao") || t.includes("actie"))
+    return "STRIKE";
+  if (t.includes("werkzaamheden") || t.includes("onderhoud") || t.includes("engineering work"))
+    return "ENGINEERING";
+  if (
+    t.includes("storing") ||
+    t.includes("uitval") ||
+    t.includes("disruption") ||
+    t.includes("cancelled")
+  )
+    return "DISRUPTION";
+  if (t.includes("vertraging") || t.includes("delay")) return "DELAY";
+  return "NOTICE";
+}
+
+// Enhanced weather with configurable location
+async function handleLifeWeather(req, res, sp) {
+  const lat = parseFloat(sp.get("lat") || "51.9851").toFixed(4);
+  const lon = parseFloat(sp.get("lon") || "5.8987").toFixed(4);
+  const loc = sp.get("loc") || "Arnhem";
+  try {
+    const url =
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      `&current_weather=true` +
+      `&hourly=temperature_2m,precipitation_probability,windspeed_10m,relativehumidity_2m,apparent_temperature,uv_index` +
+      `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weathercode,sunrise,sunset,precipitation_probability_max` +
+      `&timezone=Europe%2FAmsterdam&forecast_days=7`;
+    const data = await fetchJSON(url, {}, 10000);
+    sendJSON(res, 200, {
+      demo: false,
+      location: loc,
+      lat: parseFloat(lat),
+      lon: parseFloat(lon),
+      fetchedAt: new Date().toISOString(),
+      ...data,
+    });
+  } catch (err) {
+    sendJSON(res, 200, {
+      demo: true,
+      note: `Weather fetch failed: ${err.message}`,
+      location: loc,
+      fetchedAt: new Date().toISOString(),
+    });
+  }
+}
+
+// Dutch public transport departures via OVapi → NS API → scheduled demo
+async function handleLifeDepartures(req, res, sp) {
+  const fromCode = (sp.get("from") || "ARN").toUpperCase();
+  const toCode = (sp.get("to") || "UT").toUpperCase();
+  const limit = Math.min(parseInt(sp.get("limit") || "8", 10), 20);
+
+  // 1. Try OVapi (free, no key required)
+  try {
+    const ovUrl = `https://v0.ovapi.nl/stopareacode/${fromCode}/departures`;
+    const ovData = await fetchJSON(
+      ovUrl,
+      { headers: { Accept: "application/json", "User-Agent": "nexora-hub/1.0" } },
+      7000,
+    );
+    const passes = [];
+    for (const tp of Object.values(ovData || {})) {
+      if (tp.Passes) {
+        for (const pass of Object.values(tp.Passes)) {
+          if (!pass.DataOwnerCode) continue;
+          passes.push(pass);
+        }
+      }
+    }
+    const trains = passes
+      .filter(
+        (p) => p.TransportType === "TRAIN" || (p.OperatorCode && p.OperatorCode.startsWith("NS")),
+      )
+      .sort((a, b) =>
+        (a.ExpectedDepartureTime || a.TargetDepartureTime || "").localeCompare(
+          b.ExpectedDepartureTime || b.TargetDepartureTime || "",
+        ),
+      )
+      .slice(0, limit)
+      .map((p) => {
+        const planned = p.TargetDepartureTime;
+        const expected = p.ExpectedDepartureTime || planned;
+        const delaySec =
+          planned && expected
+            ? Math.max(0, Math.round((new Date(expected) - new Date(planned)) / 1000))
+            : 0;
+        return {
+          source: "LIVE",
+          trainNumber: p.JourneyNumber || "",
+          direction: p.DestinationName50 || p.LinePublicNumber || "—",
+          plannedDeparture: planned,
+          expectedDeparture: expected,
+          platform: p.PlatformCode || "?",
+          delaySeconds: delaySec,
+          cancelled: p.OperationDate === "CANCELLED" || p.ReasonType === "CANCELLED",
+          operator: p.DataOwnerCode || "NS",
+          line: p.LinePlanningNumber || "",
+        };
+      });
+    if (trains.length > 0) {
+      return sendJSON(res, 200, {
+        source: "LIVE",
+        provider: "OVapi",
+        fromCode,
+        toCode,
+        departures: trains,
+        fetchedAt: new Date().toISOString(),
+      });
+    }
+  } catch (_) {}
+
+  // 2. Try NS API if key configured
+  const NS_KEY = process.env.NS_API_KEY;
+  if (NS_KEY) {
+    try {
+      const nsData = await fetchJSON(
+        `https://gateway.apiportal.ns.nl/reisinformatie-api/api/v3/departures?station=${fromCode}&maxJourneys=${limit}`,
+        { headers: { "Ocp-Apim-Subscription-Key": NS_KEY } },
+      );
+      const all = nsData?.payload || [];
+      const departures = all.slice(0, limit).map((d) => ({
+        source: "LIVE",
+        trainNumber: d.product?.number || "",
+        direction: d.direction || "",
+        plannedDeparture: d.plannedDepartureTime,
+        expectedDeparture: d.actualDepartureTime || d.plannedDepartureTime,
+        platform: d.plannedTrack || "?",
+        delaySeconds:
+          d.actualDepartureTime && d.plannedDepartureTime
+            ? Math.max(
+                0,
+                Math.round(
+                  (new Date(d.actualDepartureTime) - new Date(d.plannedDepartureTime)) / 1000,
+                ),
+              )
+            : 0,
+        cancelled: d.cancelled || false,
+        operator: "NS",
+        line: d.product?.longCategoryName || "",
+      }));
+      return sendJSON(res, 200, {
+        source: "LIVE",
+        provider: "NS",
+        fromCode,
+        toCode,
+        departures,
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (_) {}
+  }
+
+  // 3. Fallback: scheduled demo data
+  const now = new Date();
+  const departures = [5, 35, 65, 95, 125, 155, 185, 215].slice(0, limit).map((offset, i) => {
+    const t = new Date(now.getTime() + offset * 60000);
+    return {
+      source: "SCHEDULED",
+      trainNumber: `IC${1900 + i * 2}`,
+      direction: fromCode === "ARN" ? "Utrecht Centraal" : "Arnhem Centraal",
+      plannedDeparture: t.toISOString(),
+      expectedDeparture: t.toISOString(),
+      platform: String((i % 6) + 1),
+      delaySeconds: 0,
+      cancelled: false,
+      operator: "NS",
+      line: "Intercity",
+    };
+  });
+  sendJSON(res, 200, {
+    source: "SCHEDULED",
+    provider: "demo",
+    note: "Live data unavailable — OVapi may be temporarily down. Showing estimated schedule only.",
+    fromCode,
+    toCode,
+    departures,
+    fetchedAt: new Date().toISOString(),
+  });
+}
+
+// Transport disruptions via NS RSS
+async function handleLifeDisruptions(req, res) {
+  const disruptions = [];
+  const NS_DISRUPTIONS_RSS =
+    "https://www.ns.nl/binaries/content/assets/ns-nl/alles-over-wissels/storingen/actuele-storingen-en-werkzaamheden.xml";
+  try {
+    const xml = await fetchText(NS_DISRUPTIONS_RSS, {
+      headers: { "User-Agent": "nexora-hub/1.0" },
+    });
+    const items = parseRSS(xml);
+    for (const item of items.slice(0, 15)) {
+      disruptions.push({
+        type: classifyDisruption(item.title),
+        title: item.title,
+        description: item.description?.slice(0, 300) || "",
+        source: "NS",
+        pubDate: item.pubDate || null,
+        link: item.link || "",
+      });
+    }
+  } catch (_) {}
+
+  // Strike intel from FNV transport RSS if available
+  try {
+    const fnvXml = await fetchText("https://www.fnv.nl/rss/sectoren/verkeer-vervoer", {
+      headers: { "User-Agent": "nexora-hub/1.0" },
+    });
+    const items = parseRSS(fnvXml);
+    for (const item of items.slice(0, 5)) {
+      const type = classifyDisruption(item.title + " " + item.description);
+      if (type === "STRIKE" || item.title.toLowerCase().includes("staking")) {
+        disruptions.push({
+          type: "STRIKE",
+          title: item.title,
+          description: item.description?.slice(0, 300) || "",
+          source: "FNV",
+          pubDate: item.pubDate || null,
+          link: item.link || "",
+        });
+      }
+    }
+  } catch (_) {}
+
+  const hasStrike = disruptions.some((d) => d.type === "STRIKE");
+  sendJSON(res, 200, {
+    disruptions,
+    strikeSummary: hasStrike ? "STRIKE_DETECTED" : "NO_VERIFIED_STRIKE",
+    fetchedAt: new Date().toISOString(),
+  });
+}
+
+// News via RSS aggregation
+const LIFE_NEWS_FEEDS = {
+  nl: { url: "https://feeds.nos.nl/nosnieuwsalgemeen", source: "NOS" },
+  world: { url: "https://feeds.bbci.co.uk/news/world/rss.xml", source: "BBC News" },
+  tech: { url: "https://feeds.nos.nl/nosnieuwstech", source: "NOS Tech" },
+  biz: { url: "https://feeds.nos.nl/nosnieuwseconomie", source: "NOS Economie" },
+  transport: { url: "https://feeds.nos.nl/nosnieuwsalgemeen", source: "NOS" },
+};
+
+async function handleLifeNews(req, res, sp) {
+  const cat = sp.get("cat") || "nl";
+  const feed = LIFE_NEWS_FEEDS[cat] || LIFE_NEWS_FEEDS.nl;
+  try {
+    const xml = await fetchText(feed.url, {
+      headers: { "User-Agent": "nexora-hub/1.0 (news aggregator)" },
+    });
+    const items = parseRSS(xml)
+      .slice(0, 20)
+      .map((i) => ({
+        title: i.title,
+        summary: i.description?.slice(0, 250) || "",
+        link: i.link,
+        pubDate: i.pubDate,
+        source: feed.source,
+        category: cat,
+      }));
+    sendJSON(res, 200, {
+      cat,
+      articles: items,
+      source: feed.source,
+      fetchedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    sendJSON(res, 200, {
+      cat,
+      articles: [],
+      error: `RSS fetch failed: ${err.message}`,
+      fetchedAt: new Date().toISOString(),
+    });
+  }
+}
+
+// Life routes CRUD
+async function handleLifeRoutes(req, res, url) {
+  const method = req.method;
+  const idMatch = url.pathname.match(/\/api\/life\/routes\/(.+)/);
+  const id = idMatch?.[1];
+
+  if (method === "GET") {
+    const rows = await sbQuery("life_routes", {});
+    return sendJSON(
+      res,
+      200,
+      rows.sort((a, b) => (a.created_at || "").localeCompare(b.created_at || "")),
+    );
+  }
+  if (method === "POST") {
+    let body;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      body = {};
+    }
+    const {
+      name,
+      from_station,
+      from_code,
+      to_station,
+      to_code,
+      preferred_arrival,
+      walk_minutes,
+      buffer_minutes,
+    } = body;
+    if (!from_code || !to_code)
+      return sendJSON(res, 400, { error: "from_code and to_code required" });
+    const row = await sbInsert("life_routes", {
+      id: `route_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: name || `${from_station || from_code} → ${to_station || to_code}`,
+      from_station: from_station || from_code,
+      from_code,
+      to_station: to_station || to_code,
+      to_code,
+      preferred_arrival: preferred_arrival || null,
+      walk_minutes: parseInt(walk_minutes) || 10,
+      buffer_minutes: parseInt(buffer_minutes) || 5,
+      is_default: false,
+    });
+    return sendJSON(res, 201, row);
+  }
+  if (method === "DELETE" && id) {
+    await sbDelete("life_routes", "id", id);
+    return sendJSON(res, 200, { ok: true });
+  }
+  sendJSON(res, 405, { error: "Method not allowed" });
+}
+
+// Life tasks CRUD
+async function handleLifeTasks(req, res, url) {
+  const method = req.method;
+  const idMatch = url.pathname.match(/\/api\/life\/tasks\/(.+)/);
+  const id = idMatch?.[1];
+
+  if (method === "GET") {
+    const rows = await sbQuery("life_tasks", {});
+    return sendJSON(res, 200, rows);
+  }
+  if (method === "POST") {
+    let body;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      body = {};
+    }
+    if (!body.title) return sendJSON(res, 400, { error: "title required" });
+    const row = await sbInsert("life_tasks", {
+      id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: body.title,
+      done: false,
+      priority: body.priority || "normal",
+      due_date: body.due_date || null,
+      category: body.category || "personal",
+      notes: body.notes || "",
+    });
+    return sendJSON(res, 201, row);
+  }
+  if (method === "PATCH" && id) {
+    let body;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      body = {};
+    }
+    const row = await sbPatch("life_tasks", "id", id, body);
+    return sendJSON(res, 200, row);
+  }
+  if (method === "DELETE" && id) {
+    await sbDelete("life_tasks", "id", id);
+    return sendJSON(res, 200, { ok: true });
+  }
+  sendJSON(res, 405, { error: "Method not allowed" });
+}
+
+// Life prefs (key/value store in life_prefs table)
+async function handleLifePrefs(req, res) {
+  if (req.method === "GET") {
+    const rows = await sbQuery("life_prefs", {});
+    const prefs = {};
+    for (const r of rows) prefs[r.key] = r.value;
+    return sendJSON(res, 200, prefs);
+  }
+  if (req.method === "PATCH") {
+    let body;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      body = {};
+    }
+    await Promise.all(
+      Object.entries(body).map(([key, value]) =>
+        fetch(`${SB_URL}/rest/v1/life_prefs`, {
+          method: "POST",
+          headers: { ...SB_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({ key, value, updated_at: new Date().toISOString() }),
+        }),
+      ),
+    );
+    return sendJSON(res, 200, { ok: true });
+  }
+  sendJSON(res, 405, { error: "Method not allowed" });
+}
+
+// Morning briefing — composite endpoint
+async function handleLifeBriefing(req, res) {
+  const [weatherRes, depsRes, disRes, tasksRes] = await Promise.allSettled([
+    fetchJSON(
+      "https://api.open-meteo.com/v1/forecast?latitude=51.9851&longitude=5.8987&current_weather=true&hourly=precipitation_probability&timezone=Europe%2FAmsterdam&forecast_days=1",
+      {},
+      10000,
+    ),
+    fetchJSON(
+      "https://v0.ovapi.nl/stopareacode/ARN/departures",
+      { headers: { Accept: "application/json" } },
+      7000,
+    ),
+    (async () => {
+      try {
+        const xml = await fetchText(
+          "https://www.ns.nl/binaries/content/assets/ns-nl/alles-over-wissels/storingen/actuele-storingen-en-werkzaamheden.xml",
+        );
+        return parseRSS(xml).slice(0, 5);
+      } catch {
+        return [];
+      }
+    })(),
+    sbQuery("life_tasks", { done: false }),
+  ]);
+
+  const weather = weatherRes.status === "fulfilled" ? weatherRes.value : null;
+  const disruptions = disRes.status === "fulfilled" ? disRes.value : [];
+  const tasks = tasksRes.status === "fulfilled" ? tasksRes.value : [];
+
+  const wc = weather?.current_weather;
+  const temp = wc?.temperature != null ? `${Math.round(wc.temperature)}°C` : null;
+  const precip = weather?.hourly?.precipitation_probability?.[new Date().getHours()];
+
+  const lines = [];
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  lines.push(`${greeting}.`);
+
+  if (temp)
+    lines.push(
+      `Current weather in Arnhem: ${temp}${precip > 50 ? `, rain likely (${precip}%)` : ""}.`,
+    );
+  if (disruptions.length > 0)
+    lines.push(
+      `${disruptions.length} transport notice${disruptions.length > 1 ? "s" : ""} active on your route.`,
+    );
+  else lines.push("No major transport disruptions reported.");
+
+  const openTasks = tasks.filter((t) => !t.done);
+  if (openTasks.length > 0) {
+    const high = openTasks.filter((t) => t.priority === "high");
+    if (high.length > 0)
+      lines.push(
+        `${high.length} high-priority task${high.length > 1 ? "s" : ""} pending: ${high
+          .slice(0, 2)
+          .map((t) => t.title)
+          .join(", ")}.`,
+      );
+    else lines.push(`${openTasks.length} open task${openTasks.length > 1 ? "s" : ""} today.`);
+  }
+
+  sendJSON(res, 200, {
+    briefing: lines.join(" "),
+    weather: wc
+      ? { temp: wc.temperature, code: wc.weathercode, windspeed: wc.windspeed, precipPct: precip }
+      : null,
+    disruptions: disruptions.slice(0, 3),
+    openTasks: openTasks.slice(0, 5),
+    generatedAt: new Date().toISOString(),
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Free AI providers status widget
 // ---------------------------------------------------------------------------
 function handleProvidersWidget(req, res) {
@@ -2412,6 +2940,18 @@ async function requestHandler(req, res) {
     if (url.pathname.startsWith("/api/ops/")) {
       return await handleOpsAPI(req, res, url);
     }
+
+    // ── Daily Life API ─────────────────────────────────────────────────────
+    if (url.pathname === "/api/life/weather")
+      return await handleLifeWeather(req, res, url.searchParams);
+    if (url.pathname === "/api/life/departures")
+      return await handleLifeDepartures(req, res, url.searchParams);
+    if (url.pathname === "/api/life/disruptions") return await handleLifeDisruptions(req, res);
+    if (url.pathname === "/api/life/news") return await handleLifeNews(req, res, url.searchParams);
+    if (url.pathname === "/api/life/briefing") return await handleLifeBriefing(req, res);
+    if (url.pathname === "/api/life/prefs") return await handleLifePrefs(req, res);
+    if (url.pathname.startsWith("/api/life/routes")) return await handleLifeRoutes(req, res, url);
+    if (url.pathname.startsWith("/api/life/tasks")) return await handleLifeTasks(req, res, url);
 
     // ── Cloud Sync endpoints ──────────────────────────────────────────────
     if (url.pathname === "/api/sync/status") {

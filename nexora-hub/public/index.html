@@ -435,30 +435,9 @@
   </div>
 
   <!-- ── 8. Daily Life ── -->
-  <div class="page" id="page-life">
-    <div class="page-toolbar">
-      <div>
-        <div class="page-title">Vie Quotidienne</div>
-        <div class="page-sub">Trains NS · Météo Arnhem</div>
-      </div>
-      <button class="refresh-btn" id="refreshLife">↺</button>
-    </div>
-
-    <div class="sh">Trajet Arnhem → Utrecht Central</div>
-    <div class="commute-card" id="lifeNS">
-      <div class="commute-route">
-        <span>🚉 Arnhem Centraal</span>
-        <span class="commute-arrow">→</span>
-        <span>🏙️ Utrecht Centraal</span>
-      </div>
-      <div id="nsTrains"><span class="loading-txt">Chargement des départs…</span></div>
-    </div>
-
-    <div class="sh">Perturbations NS</div>
-    <div class="card" id="nsDisruptions"><span class="loading-txt">Chargement…</span></div>
-
-    <div class="sh">Météo — Arnhem</div>
-    <div class="card" id="lifeWeather"><span class="loading-txt">Chargement…</span></div>
+  <div class="page" id="page-life" style="padding:0;overflow:hidden;height:100%">
+    <iframe id="dailyLifeFrame" class="zara-iframe" title="Daily Life"
+            data-src="/tools/daily-life.html" style="display:none" allow="clipboard-write"></iframe>
   </div>
 
   <!-- ── 9. Automation ── -->
