@@ -521,12 +521,19 @@ textarea{resize:vertical;min-height:80px}
       <div class="card">
         <div class="card-title">Today's Plan</div>
         <div id="myday-items" style="min-height:100px"></div>
-        <button class="btn btn-secondary btn-sm" onclick="addDayItem()" style="margin-top:12px">+ Add Item</button>
+        <div style="display:flex;gap:6px;margin-top:12px;align-items:center">
+          <input type="time" id="new-item-time" style="width:88px;font-size:12px;padding:4px 6px">
+          <input type="text" id="new-item-text" placeholder="Add an item…" style="flex:1;font-size:13px" onkeydown="if(event.key==='Enter')addDayItem()">
+          <button class="btn btn-secondary btn-sm" onclick="addDayItem()">+</button>
+        </div>
       </div>
       <div class="card" style="margin-top:16px">
         <div class="card-title">Today's Priorities</div>
         <div id="myday-prios" style="min-height:60px"></div>
-        <button class="btn btn-secondary btn-sm" onclick="addDayPriority()" style="margin-top:10px">+ Add Priority</button>
+        <div style="display:flex;gap:6px;margin-top:10px;align-items:center">
+          <input type="text" id="new-priority" placeholder="Add a priority…" style="flex:1;font-size:13px" onkeydown="if(event.key==='Enter')addDayPriority()">
+          <button class="btn btn-secondary btn-sm" onclick="addDayPriority()">+</button>
+        </div>
       </div>
     </div>
     <div>
@@ -620,12 +627,14 @@ textarea{resize:vertical;min-height:80px}
 <!-- TL Modal -->
 <div class="modal-overlay" id="modal-tl" onclick="closeModal('modal-tl',event)">
   <div class="modal">
-    <div class="modal-title">Add Team Leader</div>
+    <div class="modal-title" id="tl-modal-title">Add Team Leader</div>
+    <input type="hidden" id="tl-edit-id">
     <div class="form-grid">
       <div class="form-group"><label>Name *</label><input id="tl-name" placeholder="Full name"></div>
       <div class="form-group"><label>Store</label><select id="tl-store-sel"><option value="">— not assigned —</option></select></div>
       <div class="form-group full"><label>Position / Role</label><input id="tl-pos" value="Team Leader"></div>
-      <div class="form-group full"><label>Responsibilities</label><textarea id="tl-resp" rows="3" placeholder="Stockroom, delivery, scheduling…"></textarea></div>
+      <div class="form-group full"><label>Responsibilities</label><textarea id="tl-resp" rows="2" placeholder="Stockroom, delivery, scheduling…"></textarea></div>
+      <div class="form-group full"><label>Performance Notes</label><textarea id="tl-notes" rows="3" placeholder="Performance observations, training progress…"></textarea></div>
     </div>
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="closeModal('modal-tl')">Cancel</button>
@@ -1134,38 +1143,50 @@ async function loadTLs() {
   } catch (e) { toast('Error: ' + e.message, 'err'); }
 }
 
-function openTLModal() {
-  ['tl-name','tl-pos','tl-resp'].forEach(id => document.getElementById(id).value = id==='tl-pos'?'Team Leader':'');
+function openTLModal(tlId) {
+  document.getElementById('tl-edit-id').value = tlId || '';
+  document.getElementById('tl-modal-title').textContent = tlId ? 'Edit Team Leader' : 'Add Team Leader';
+  if (tlId) {
+    const tl = tls.find(t => t.id === tlId);
+    if (!tl) return;
+    document.getElementById('tl-name').value = tl.name;
+    document.getElementById('tl-pos').value = tl.position || 'Team Leader';
+    document.getElementById('tl-resp').value = tl.responsibilities || '';
+    document.getElementById('tl-notes').value = tl.performance_notes || '';
+    document.getElementById('tl-store-sel').value = tl.store_code || '';
+  } else {
+    ['tl-name','tl-resp','tl-notes'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('tl-pos').value = 'Team Leader';
+    document.getElementById('tl-store-sel').value = '';
+  }
   openModal('modal-tl');
 }
 
 async function saveTL() {
+  const editId = document.getElementById('tl-edit-id').value;
   const name = document.getElementById('tl-name').value.trim();
   if (!name) { toast('Name required', 'err'); return; }
+  const payload = {
+    name,
+    store_code: document.getElementById('tl-store-sel').value || null,
+    position: document.getElementById('tl-pos').value,
+    responsibilities: document.getElementById('tl-resp').value,
+    performance_notes: document.getElementById('tl-notes').value,
+  };
   try {
-    await api('team-leaders', { method: 'POST', body: {
-      name,
-      store_code: document.getElementById('tl-store-sel').value || null,
-      position: document.getElementById('tl-pos').value,
-      responsibilities: document.getElementById('tl-resp').value,
-    }});
-    toast('Team Leader added', 'ok');
+    if (editId) {
+      await api(`team-leaders/${editId}`, { method: 'PATCH', body: payload });
+      toast('Team Leader updated', 'ok');
+    } else {
+      await api('team-leaders', { method: 'POST', body: payload });
+      toast('Team Leader added', 'ok');
+    }
     closeModal('modal-tl');
     loadTLs();
   } catch (e) { toast('Error: ' + e.message, 'err'); }
 }
 
-async function editTL(id) {
-  const tl = tls.find(t => t.id === id);
-  if (!tl) return;
-  const newNotes = prompt(`Performance notes for ${tl.name}:`, tl.performance_notes || '');
-  if (newNotes === null) return;
-  try {
-    await api(`team-leaders/${id}`, { method: 'PATCH', body: { performance_notes: newNotes } });
-    toast('Updated', 'ok');
-    loadTLs();
-  } catch (e) { toast('Error: ' + e.message, 'err'); }
-}
+function editTL(id) { openTLModal(id); }
 
 // ── Visits ─────────────────────────────────────────────────────────────────
 async function loadVisits() {
@@ -1223,15 +1244,26 @@ async function markVisitDone(id) {
   } catch (e) { toast('Error: ' + e.message, 'err'); }
 }
 
-function loadVisitForReport() {
+async function loadVisitForReport() {
   const id = document.getElementById('report-visit-sel').value;
-  // Clear fields for new selection
-  document.getElementById('report-obs').value = '';
-  document.getElementById('report-problems').value = '';
-  document.getElementById('report-actions').value = '';
-  document.getElementById('report-training').value = '';
-  document.getElementById('report-recs').value = '';
+  ['report-obs','report-problems','report-actions','report-training','report-recs'].forEach(fid => {
+    document.getElementById(fid).value = '';
+  });
+  document.getElementById('report-followup').value = '';
   document.getElementById('report-preview').style.display = 'none';
+  if (!id) return;
+  try {
+    const list = await api('visits');
+    const v = list.find(x => x.id === id);
+    if (v) {
+      if (v.observations) document.getElementById('report-obs').value = v.observations;
+      if (v.recommendations) document.getElementById('report-recs').value = v.recommendations;
+      if (v.follow_up_date) document.getElementById('report-followup').value = v.follow_up_date;
+      if (v.training_provided) document.getElementById('report-training').value = v.training_provided;
+      if (v.problems_found?.length) document.getElementById('report-problems').value = Array.isArray(v.problems_found) ? v.problems_found.join('\n') : v.problems_found;
+      if (v.actions_requested?.length) document.getElementById('report-actions').value = Array.isArray(v.actions_requested) ? v.actions_requested.join('\n') : v.actions_requested;
+    }
+  } catch (_) {}
 }
 
 async function saveVisitReport() {
@@ -1319,20 +1351,22 @@ function renderDayPlan() {
 }
 
 function addDayItem() {
-  const time = prompt('Time (optional, e.g. 09:00):') ?? '';
-  if (time === null) return;
-  const text = prompt('Description:');
+  const textEl = document.getElementById('new-item-text');
+  const text = textEl?.value?.trim();
   if (!text) return;
   dayPlan.items = dayPlan.items || [];
-  dayPlan.items.push({ time, text, done: false });
+  dayPlan.items.push({ time: document.getElementById('new-item-time')?.value || '', text, done: false });
+  textEl.value = '';
   renderDayPlan();
 }
 
 function addDayPriority() {
-  const p = prompt('Priority:');
+  const el = document.getElementById('new-priority');
+  const p = el?.value?.trim();
   if (!p) return;
   dayPlan.priorities = dayPlan.priorities || [];
   dayPlan.priorities.push(p);
+  el.value = '';
   renderDayPlan();
 }
 

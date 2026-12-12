@@ -2109,7 +2109,7 @@ async function handleOpsAPI(req, res, url) {
       return sendJSON(res, 200, rows);
     }
     if (method === "POST") {
-      const { name, store_code, position, responsibilities } = body;
+      const { name, store_code, position, responsibilities, performance_notes } = body;
       if (!name) return sendJSON(res, 400, { error: "name required" });
       const row = await sbInsert("ops_team_leaders", {
         id: `tl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2117,6 +2117,7 @@ async function handleOpsAPI(req, res, url) {
         store_code: store_code || null,
         position: position || "Team Leader",
         responsibilities: responsibilities || "",
+        performance_notes: performance_notes || "",
       });
       return sendJSON(res, 201, { ok: true, tl: row });
     }
