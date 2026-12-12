@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "public");
+const IS_VERCEL = !!process.env.VERCEL;
 
 // ── Ensure data directory and seed files exist (production / first boot) ──────
 const DATA_DIR = path.join(PUBLIC_DIR, "data");
@@ -1073,6 +1074,12 @@ async function handleAgentsRun(req, res) {
 
 /** Thin JSON file read helper with error guard */
 async function readJSON(filePath) {
+  if (IS_VERCEL) {
+    const tmp = path.join("/tmp/nexora-data", path.basename(filePath));
+    try {
+      return JSON.parse(await fs.promises.readFile(tmp, "utf8"));
+    } catch (_) {}
+  }
   try {
     return JSON.parse(await fs.promises.readFile(filePath, "utf8"));
   } catch (_) {
@@ -1080,6 +1087,15 @@ async function readJSON(filePath) {
   }
 }
 async function writeJSON(filePath, data) {
+  if (IS_VERCEL) {
+    await fs.promises.mkdir("/tmp/nexora-data", { recursive: true });
+    await fs.promises.writeFile(
+      path.join("/tmp/nexora-data", path.basename(filePath)),
+      JSON.stringify(data, null, 2),
+      "utf8",
+    );
+    return;
+  }
   await fs.promises.writeFile(filePath, JSON.stringify(data, null, 2), "utf8");
 }
 
@@ -1723,7 +1739,7 @@ function fuzzyMatchEmployee(name, employees) {
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
-const server = http.createServer(async (req, res) => {
+async function requestHandler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
 
   try {
@@ -1821,8 +1837,14 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     sendJSON(res, 500, { error: "Internal error", detail: err.message });
   }
-});
+}
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`[nexora-hub] listening on 0.0.0.0:${PORT}`);
-});
+const server = http.createServer(requestHandler);
+
+export default requestHandler;
+
+if (!IS_VERCEL) {
+  server.listen(PORT, "0.0.0.0", () => {
+    console.log(`[nexora-hub] listening on 0.0.0.0:${PORT}`);
+  });
+}
