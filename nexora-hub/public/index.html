@@ -328,45 +328,11 @@
   </div>
 
   <!-- ── 6. Finance & Investments ── -->
+  <!-- ── 5. Finance — Personal Financial Intelligence Center ── -->
   <div class="page" id="page-fin">
-    <div class="page-toolbar">
-      <div>
-        <div class="page-title">Finance</div>
-        <div class="page-sub">Portefeuille · Budget · Simulateur ETF</div>
-      </div>
-      <button class="refresh-btn" id="refreshFin">↺</button>
-    </div>
-
-    <div class="sh">Portefeuille — Cotations live</div>
-    <div class="card"><div id="finPortfolio"><span class="loading-txt">Chargement…</span></div></div>
-
-    <div class="sh">Budget mensuel</div>
-    <div class="card"><div id="budgetContent"></div></div>
-
-    <div class="sh">Simulateur ETF (€100–300/mois)</div>
-    <div class="card" id="finSimulator">
-      <div class="ir">
-        <div class="il">Montant mensuel (€)</div>
-        <input type="number" id="simAmount" value="150" min="50" max="2000" step="10">
-      </div>
-      <div class="ir">
-        <div class="il">Horizon (années)</div>
-        <input type="number" id="simYears" value="10" min="1" max="40">
-      </div>
-      <div class="ir">
-        <div class="il">Rendement annuel estimé (%)</div>
-        <input type="number" id="simRate" value="7" min="1" max="20" step="0.5">
-      </div>
-      <button class="btn btn-p" id="simCalcBtn">Calculer</button>
-      <div id="simResult" style="margin-top:12px"></div>
-    </div>
-
-    <div class="sh">Box 3 — Aperçu fiscal NL</div>
-    <div class="card">
-      <div class="stat-row"><span class="label">Seuil exonéré 2025</span><span class="value">57 684 €</span></div>
-      <div class="stat-row"><span class="label">Taux fictif</span><span class="value">6,04 % (2025)</span></div>
-      <div class="stat-row"><span class="label">Taux d'imposition</span><span class="value">36 % du revenu fictif</span></div>
-      <div class="alert a-info" style="margin-top:10px;font-size:12px"><span class="ai">ℹ️</span><span>Box 3 s'applique au-delà du seuil. Les ETF sont soumis au rendement fictif, pas aux plus-values réelles.</span></div>
+    <!-- Finance is rendered by renderFinance() in app.js -->
+    <div id="finWrap">
+      <div class="home-loading"><div class="home-spinner"></div>Loading Financial Intelligence…</div>
     </div>
   </div>
 

@@ -3351,10 +3351,399 @@ async function requestHandler(req, res) {
       return sendJSON(res, 200, { ok: true, saved: results.filter(Boolean).length });
     }
 
+    // ── Finance API ─────────────────────────────────────────────────────────
+    if (url.pathname.startsWith("/api/finance/")) {
+      return await handleFinanceAPI(req, res, url);
+    }
+
     return serveStatic(req, res);
   } catch (err) {
     sendJSON(res, 500, { error: "Internal error", detail: err.message });
   }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FINANCE API — Personal Financial Intelligence Center
+// ══════════════════════════════════════════════════════════════════════════════
+
+async function handleFinanceAPI(req, res, url) {
+  const sub = url.pathname.replace("/api/finance/", "");
+
+  // ── Summary / Command Center ─────────────────────────────────────────────
+  if (sub === "summary" && req.method === "GET") {
+    const monthYear = url.searchParams.get("month") || currentMonthYear();
+    const [incomes, txAll, budgets, goals, portfolio, profile] = await Promise.all([
+      sbQuery("fin_incomes", {}),
+      sbQuery("fin_transactions", {}),
+      sbQuery("fin_budgets", { month_year: monthYear }),
+      sbQuery("fin_goals", {}),
+      sbQuery("fin_portfolio", {}),
+      sbQuery("fin_profile", {}),
+    ]);
+
+    const monthTx = txAll.filter((t) => (t.date || "").startsWith(monthYear));
+    const monthExpenses = monthTx
+      .filter((t) => t.type === "expense")
+      .reduce((s, t) => s + Number(t.amount), 0);
+    const monthIncomeRaw = monthTx
+      .filter((t) => t.type === "income")
+      .reduce((s, t) => s + Number(t.amount), 0);
+
+    const recurringIncome = incomes
+      .filter((i) => i.recurring)
+      .reduce((s, i) => {
+        const a = Number(i.amount);
+        if (i.frequency === "monthly") return s + a;
+        if (i.frequency === "weekly") return s + a * 4.33;
+        if (i.frequency === "yearly") return s + a / 12;
+        return s + a;
+      }, 0);
+
+    const totalMonthlyIncome = Math.max(recurringIncome, monthIncomeRaw);
+    const savings = totalMonthlyIncome - monthExpenses;
+    const savingsRate = totalMonthlyIncome > 0 ? (savings / totalMonthlyIncome) * 100 : 0;
+
+    const totalGoalTarget = goals.reduce((s, g) => s + Number(g.target_amount), 0);
+    const totalGoalCurrent = goals.reduce((s, g) => s + Number(g.current_amount), 0);
+
+    // Budget health: compare actual vs budget limits
+    const budgetByCategory = {};
+    budgets.forEach((b) => {
+      budgetByCategory[b.category] = Number(b.amount);
+    });
+    const expByCategory = {};
+    monthTx
+      .filter((t) => t.type === "expense")
+      .forEach((t) => {
+        expByCategory[t.category] = (expByCategory[t.category] || 0) + Number(t.amount);
+      });
+    const overBudget = Object.entries(expByCategory)
+      .filter(([cat, amt]) => budgetByCategory[cat] && amt > budgetByCategory[cat])
+      .map(([cat, amt]) => ({ category: cat, spent: amt, budget: budgetByCategory[cat] }));
+
+    // Financial health score (0-100)
+    let score = 50;
+    if (savingsRate >= 20) score += 20;
+    else if (savingsRate >= 10) score += 10;
+    if (goals.length > 0 && totalGoalCurrent / Math.max(totalGoalTarget, 1) > 0.1) score += 10;
+    if (overBudget.length === 0) score += 10;
+    else score -= overBudget.length * 5;
+    if (portfolio.length > 0) score += 10;
+    if (totalMonthlyIncome > 0) score += 10;
+    score = Math.max(0, Math.min(100, score));
+
+    return sendJSON(res, 200, {
+      month: monthYear,
+      income: { monthly: totalMonthlyIncome, sources: incomes.length },
+      expenses: {
+        monthly: monthExpenses,
+        transactions: monthTx.filter((t) => t.type === "expense").length,
+      },
+      savings: { monthly: savings, rate: savingsRate },
+      goals: { total: goals.length, totalTarget: totalGoalTarget, totalCurrent: totalGoalCurrent },
+      portfolio: { positions: portfolio.length },
+      budget: { overBudget, categories: Object.keys(budgetByCategory).length },
+      healthScore: Math.round(score),
+      profile: Object.fromEntries(profile.map((p) => [p.key, p.value])),
+    });
+  }
+
+  // ── Incomes ──────────────────────────────────────────────────────────────
+  if (sub === "incomes") {
+    if (req.method === "GET") {
+      const rows = await sbQuery("fin_incomes", {});
+      return sendJSON(res, 200, rows);
+    }
+    if (req.method === "POST") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      if (!body.source || !body.amount)
+        return sendJSON(res, 400, { error: "source and amount required" });
+      const row = await sbInsert("fin_incomes", {
+        source: String(body.source).slice(0, 100),
+        amount: Number(body.amount),
+        currency: String(body.currency || "EUR"),
+        frequency: String(body.frequency || "monthly"),
+        category: String(body.category || "employment"),
+        date: body.date || new Date().toISOString().slice(0, 10),
+        notes: body.notes ? String(body.notes).slice(0, 500) : null,
+        recurring: body.recurring !== false,
+      });
+      return sendJSON(res, 201, row);
+    }
+    if (req.method === "DELETE") {
+      const id = url.searchParams.get("id");
+      if (!id) return sendJSON(res, 400, { error: "id required" });
+      await sbDelete("fin_incomes", "id", id);
+      return sendJSON(res, 200, { ok: true });
+    }
+  }
+
+  // ── Transactions ─────────────────────────────────────────────────────────
+  if (sub === "transactions") {
+    if (req.method === "GET") {
+      const month = url.searchParams.get("month");
+      const rows = await sbQuery("fin_transactions", {});
+      const filtered = month ? rows.filter((t) => (t.date || "").startsWith(month)) : rows;
+      return sendJSON(res, 200, filtered);
+    }
+    if (req.method === "POST") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      if (!body.description || !body.amount)
+        return sendJSON(res, 400, { error: "description and amount required" });
+      const row = await sbInsert("fin_transactions", {
+        description: String(body.description).slice(0, 150),
+        amount: Math.abs(Number(body.amount)),
+        type: body.type === "income" ? "income" : "expense",
+        currency: String(body.currency || "EUR"),
+        category: String(body.category || "other"),
+        date: body.date || new Date().toISOString().slice(0, 10),
+        notes: body.notes ? String(body.notes).slice(0, 500) : null,
+        recurring: body.recurring === true,
+      });
+      return sendJSON(res, 201, row);
+    }
+    if (req.method === "DELETE") {
+      const id = url.searchParams.get("id");
+      if (!id) return sendJSON(res, 400, { error: "id required" });
+      await sbDelete("fin_transactions", "id", id);
+      return sendJSON(res, 200, { ok: true });
+    }
+  }
+
+  // ── Budgets ───────────────────────────────────────────────────────────────
+  if (sub === "budgets") {
+    if (req.method === "GET") {
+      const month = url.searchParams.get("month") || currentMonthYear();
+      const rows = await sbQuery("fin_budgets", { month_year: month });
+      return sendJSON(res, 200, rows);
+    }
+    if (req.method === "POST") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      if (!body.category || !body.amount)
+        return sendJSON(res, 400, { error: "category and amount required" });
+      const month = body.month_year || currentMonthYear();
+      // Upsert: try patch first, then insert
+      try {
+        const existing = await sbQuery("fin_budgets", {
+          category: body.category,
+          month_year: month,
+        });
+        if (existing.length > 0) {
+          const updated = await sbPatch("fin_budgets", "id", existing[0].id, {
+            amount: Number(body.amount),
+          });
+          return sendJSON(res, 200, updated);
+        }
+        const row = await sbInsert("fin_budgets", {
+          category: String(body.category),
+          amount: Number(body.amount),
+          month_year: month,
+        });
+        return sendJSON(res, 201, row);
+      } catch (e) {
+        return sendJSON(res, 500, { error: e.message });
+      }
+    }
+    if (req.method === "DELETE") {
+      const id = url.searchParams.get("id");
+      if (!id) return sendJSON(res, 400, { error: "id required" });
+      await sbDelete("fin_budgets", "id", id);
+      return sendJSON(res, 200, { ok: true });
+    }
+  }
+
+  // ── Goals ─────────────────────────────────────────────────────────────────
+  if (sub === "goals") {
+    if (req.method === "GET") {
+      const rows = await sbQuery("fin_goals", {});
+      return sendJSON(res, 200, rows);
+    }
+    if (req.method === "POST") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      if (!body.name || !body.target_amount)
+        return sendJSON(res, 400, { error: "name and target_amount required" });
+      const row = await sbInsert("fin_goals", {
+        name: String(body.name).slice(0, 100),
+        target_amount: Number(body.target_amount),
+        current_amount: Number(body.current_amount || 0),
+        target_date: body.target_date || null,
+        monthly_contribution: Number(body.monthly_contribution || 0),
+        priority: String(body.priority || "normal"),
+        icon: String(body.icon || "🎯"),
+        notes: body.notes ? String(body.notes).slice(0, 300) : null,
+      });
+      return sendJSON(res, 201, row);
+    }
+    if (req.method === "PATCH") {
+      const id = url.searchParams.get("id");
+      if (!id) return sendJSON(res, 400, { error: "id required" });
+      const body = JSON.parse((await readBody(req)) || "{}");
+      const patch = {};
+      if (body.current_amount !== undefined) patch.current_amount = Number(body.current_amount);
+      if (body.name !== undefined) patch.name = String(body.name).slice(0, 100);
+      if (body.target_amount !== undefined) patch.target_amount = Number(body.target_amount);
+      if (body.monthly_contribution !== undefined)
+        patch.monthly_contribution = Number(body.monthly_contribution);
+      if (body.priority !== undefined) patch.priority = String(body.priority);
+      const updated = await sbPatch("fin_goals", "id", id, patch);
+      return sendJSON(res, 200, updated);
+    }
+    if (req.method === "DELETE") {
+      const id = url.searchParams.get("id");
+      if (!id) return sendJSON(res, 400, { error: "id required" });
+      await sbDelete("fin_goals", "id", id);
+      return sendJSON(res, 200, { ok: true });
+    }
+  }
+
+  // ── Portfolio ─────────────────────────────────────────────────────────────
+  if (sub === "portfolio") {
+    if (req.method === "GET") {
+      const rows = await sbQuery("fin_portfolio", {});
+      // Enrich with live prices from Yahoo Finance where ticker is available
+      const tickers = rows.filter((r) => r.ticker).map((r) => r.ticker);
+      let priceMap = {};
+      if (tickers.length > 0) {
+        try {
+          const yf = await fetchJSON(
+            `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(tickers.join(","))}`,
+            { headers: { "User-Agent": "Mozilla/5.0 (nexora-hub)" } },
+          );
+          (yf?.quoteResponse?.result || []).forEach((q) => {
+            priceMap[q.symbol] = {
+              price: q.regularMarketPrice || null,
+              pct: q.regularMarketChangePercent || 0,
+              currency: q.currency || "EUR",
+            };
+          });
+        } catch (_) {}
+      }
+      const enriched = rows.map((r) => {
+        const live = r.ticker ? priceMap[r.ticker] : null;
+        const currentPrice = live?.price ?? r.avg_price;
+        const invested = Number(r.quantity) * Number(r.avg_price);
+        const currentValue = Number(r.quantity) * currentPrice;
+        const pnl = currentValue - invested;
+        const pnlPct = invested > 0 ? (pnl / invested) * 100 : 0;
+        return {
+          ...r,
+          livePrice: live?.price,
+          dayPct: live?.pct,
+          currentValue,
+          pnl,
+          pnlPct,
+          liveData: !!live?.price,
+        };
+      });
+      return sendJSON(res, 200, enriched);
+    }
+    if (req.method === "POST") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      if (!body.name || !body.avg_price)
+        return sendJSON(res, 400, { error: "name and avg_price required" });
+      const row = await sbInsert("fin_portfolio", {
+        name: String(body.name).slice(0, 100),
+        ticker: body.ticker ? String(body.ticker).toUpperCase().slice(0, 20) : null,
+        isin: body.isin ? String(body.isin).slice(0, 20) : null,
+        quantity: Number(body.quantity || 1),
+        avg_price: Number(body.avg_price),
+        purchase_date: body.purchase_date || null,
+        currency: String(body.currency || "EUR"),
+        broker: body.broker ? String(body.broker).slice(0, 50) : null,
+        asset_type: String(body.asset_type || "etf"),
+        notes: body.notes ? String(body.notes).slice(0, 300) : null,
+      });
+      return sendJSON(res, 201, row);
+    }
+    if (req.method === "DELETE") {
+      const id = url.searchParams.get("id");
+      if (!id) return sendJSON(res, 400, { error: "id required" });
+      await sbDelete("fin_portfolio", "id", id);
+      return sendJSON(res, 200, { ok: true });
+    }
+  }
+
+  // ── Profile ───────────────────────────────────────────────────────────────
+  if (sub === "profile") {
+    if (req.method === "GET") {
+      const rows = await sbQuery("fin_profile", {});
+      return sendJSON(res, 200, Object.fromEntries(rows.map((r) => [r.key, r.value])));
+    }
+    if (req.method === "POST") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      const results = await Promise.all(
+        Object.entries(body).map(([key, value]) =>
+          fetch(`${SB_URL}/rest/v1/fin_profile?key=eq.${encodeURIComponent(key)}`, {
+            method: "PATCH",
+            headers: { ...SB_HEADERS, Prefer: "return=representation" },
+            body: JSON.stringify({
+              value: String(value ?? ""),
+              updated_at: new Date().toISOString(),
+            }),
+          }).then((r) => r.ok),
+        ),
+      );
+      return sendJSON(res, 200, { ok: true, updated: results.filter(Boolean).length });
+    }
+  }
+
+  // ── AI context for Finance ────────────────────────────────────────────────
+  if (sub === "ai-context" && req.method === "GET") {
+    const monthYear = currentMonthYear();
+    const [incomes, txAll, goals, portfolio, profile] = await Promise.all([
+      sbQuery("fin_incomes", {}),
+      sbQuery("fin_transactions", {}),
+      sbQuery("fin_goals", {}),
+      sbQuery("fin_portfolio", {}),
+      sbQuery("fin_profile", {}),
+    ]);
+    const monthTx = txAll.filter((t) => (t.date || "").startsWith(monthYear));
+    const profileMap = Object.fromEntries(profile.map((p) => [p.key, p.value]));
+    const recurringIncome = incomes
+      .filter((i) => i.recurring)
+      .reduce((s, i) => {
+        const a = Number(i.amount);
+        if (i.frequency === "monthly") return s + a;
+        if (i.frequency === "weekly") return s + a * 4.33;
+        if (i.frequency === "yearly") return s + a / 12;
+        return s + a;
+      }, 0);
+    const monthExpenses = monthTx
+      .filter((t) => t.type === "expense")
+      .reduce((s, t) => s + Number(t.amount), 0);
+    const context = [
+      `Financial context for ${monthYear}:`,
+      `Monthly income (recurring): €${recurringIncome.toFixed(2)}`,
+      `Month expenses so far: €${monthExpenses.toFixed(2)}`,
+      `Net savings estimate: €${(recurringIncome - monthExpenses).toFixed(2)}`,
+      incomes.length > 0
+        ? `Income sources: ${incomes.map((i) => `${i.source} €${i.amount}/${i.frequency}`).join(", ")}`
+        : "No income sources registered.",
+      goals.length > 0
+        ? `Goals: ${goals.map((g) => `${g.name} (€${g.current_amount}/€${g.target_amount})`).join(", ")}`
+        : "No savings goals.",
+      portfolio.length > 0
+        ? `Portfolio positions: ${portfolio.map((p) => `${p.name} (${p.ticker || "—"}) qty:${p.quantity} @ €${p.avg_price}`).join(", ")}`
+        : "No portfolio positions.",
+      `Investment horizon: ${profileMap.investment_horizon || "not set"}`,
+      `Risk tolerance: ${profileMap.risk_tolerance || "not set"}`,
+      monthTx.length > 0
+        ? `Recent transactions (${monthYear}): ${monthTx
+            .slice(0, 10)
+            .map((t) => `${t.type} €${t.amount} ${t.category} — ${t.description}`)
+            .join(" | ")}`
+        : "No transactions this month.",
+      "IMPORTANT: You are a financial education assistant, not a licensed financial advisor. Always explain that the user is responsible for their own financial decisions.",
+    ].join("\n");
+    return sendJSON(res, 200, { context, month: monthYear });
+  }
+
+  return sendJSON(res, 404, { error: "Finance endpoint not found" });
+}
+
+function currentMonthYear() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
 const server = http.createServer(requestHandler);

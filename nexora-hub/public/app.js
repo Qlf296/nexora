@@ -1394,103 +1394,1356 @@ async function renderIntel() {
 
 // ══ FINANCE & INVESTMENTS ════════════════════════════════════════════════
 
+// ══ FINANCE — PERSONAL FINANCIAL INTELLIGENCE CENTER ═════════════════════
+
+const FIN_CATEGORIES = {
+  housing: { icon: "🏠", label: "Housing" },
+  transport: { icon: "🚆", label: "Transport" },
+  food: { icon: "🛒", label: "Food" },
+  personal: { icon: "👤", label: "Personal" },
+  family: { icon: "👨‍👩‍👦", label: "Family" },
+  financial: { icon: "💰", label: "Financial" },
+  health: { icon: "🏥", label: "Health" },
+  education: { icon: "📚", label: "Education" },
+  tech: { icon: "💻", label: "Technology" },
+  other: { icon: "📦", label: "Other" },
+};
+
+function fmtEur(n) {
+  const v = Number(n) || 0;
+  return (
+    "€ " +
+    Math.abs(v).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  );
+}
+
+function fmtEurCompact(n) {
+  const v = Math.abs(Number(n) || 0);
+  if (v >= 1000) return "€" + (v / 1000).toFixed(1) + "k";
+  return "€" + Math.round(v);
+}
+
+function currentMonthYear() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+let finActiveTab = "overview";
+
 async function renderFinance() {
-  try {
-    const data = await apiFetch(
-      "/api/widgets/finance?symbols=BTC-USD,VWRL.AS,IWDA.AS,EUNL.DE,VTI,AAPL",
-    );
-    const badge = data.demo
-      ? '<span class="badge b-demo">demo</span>'
-      : '<span class="badge b-live">live</span>';
-    const rows = (data.quotes || [])
-      .map((q) => {
-        const pct = Number(q.changePercent) || 0;
-        return `<div class="pf-row">
-        <span class="pf-symbol">${esc(q.symbol)}</span>
-        <span class="pf-price">${fmtPrice(q.price, q.currency)}</span>
-        <span class="pf-pct ${pct >= 0 ? "pf-up" : "pf-down"}">${fmtPct(pct)}</span>
-      </div>`;
-      })
-      .join("");
-    el("finPortfolio").innerHTML = `
-      <div class="card-head"><span class="card-title">Cotations</span>${badge}</div>${rows}
-      ${data.note ? `<div class="loading-txt" style="margin-top:8px">${esc(data.note)}</div>` : ""}`;
-  } catch (_) {
-    el("finPortfolio").innerHTML =
-      `<div class="alert a-d"><span class="ai">⚠️</span><span>Finance inaccessible.</span></div>`;
+  const wrap = el("finWrap");
+  if (!wrap) return;
+
+  const month = currentMonthYear();
+  const monthLabel = new Date(month + "-01").toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+  });
+
+  wrap.innerHTML = `
+  <div class="fin-wrap">
+    <div class="fin-topbar">
+      <div>
+        <div class="fin-title">💶 Finance</div>
+        <div class="fin-subtitle">${monthLabel} · Personal Financial Intelligence</div>
+      </div>
+      <button class="fin-refresh" onclick="renderFinance()">↺</button>
+    </div>
+    <div class="fin-tabs" id="finTabs">
+      <div class="fin-tab active" data-tab="overview">📊 Overview</div>
+      <div class="fin-tab" data-tab="budget">📋 Budget</div>
+      <div class="fin-tab" data-tab="transactions">💳 Transactions</div>
+      <div class="fin-tab" data-tab="goals">🎯 Goals</div>
+      <div class="fin-tab" data-tab="portfolio">📈 Portfolio</div>
+      <div class="fin-tab" data-tab="market">🌐 Markets</div>
+      <div class="fin-tab" data-tab="simulator">🔮 Simulator</div>
+      <div class="fin-tab" data-tab="nl">🇳🇱 NL Tax</div>
+    </div>
+    <div class="fin-content" id="finContent">
+      <div class="home-loading"><div class="home-spinner"></div>Loading financial data…</div>
+    </div>
+  </div>`;
+
+  // Wire tabs
+  document.querySelectorAll(".fin-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".fin-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      finActiveTab = tab.dataset.tab;
+      renderFinTab(finActiveTab);
+    });
+  });
+
+  // Set active tab from stored state
+  const activeTabEl = document.querySelector(`.fin-tab[data-tab="${finActiveTab}"]`);
+  if (activeTabEl) {
+    document.querySelectorAll(".fin-tab").forEach((t) => t.classList.remove("active"));
+    activeTabEl.classList.add("active");
   }
 
-  renderBudget();
+  // Fetch all data in parallel
+  const [summary, transactions, goals, portfolio] = await Promise.allSettled([
+    apiFetch(`/api/finance/summary?month=${month}`),
+    apiFetch(`/api/finance/transactions?month=${month}`),
+    apiFetch("/api/finance/goals"),
+    apiFetch("/api/finance/portfolio"),
+  ]);
 
-  el("simCalcBtn")?.removeEventListener("click", calcSim);
-  el("simCalcBtn")?.addEventListener("click", calcSim);
+  // Store globally for tab switching
+  window._finData = {
+    summary: summary.status === "fulfilled" ? summary.value : null,
+    transactions: transactions.status === "fulfilled" ? transactions.value : [],
+    goals: goals.status === "fulfilled" ? goals.value : [],
+    portfolio: portfolio.status === "fulfilled" ? portfolio.value : [],
+    month,
+  };
+
+  renderFinTab(finActiveTab);
 }
 
-function renderBudget() {
-  const b = JSON.parse(localStorage.getItem("nxr_budget") || "{}");
-  const salary = b.salary || 1800;
-  const expenses = [
-    { name: "Loyer (Arnhem)", amount: b.rent || 650 },
-    { name: "NS Abonnement", amount: b.ns || 95 },
-    { name: "Basic-Fit", amount: b.gym || 25 },
-    { name: "Hetzner VPS", amount: b.vps || 15 },
-    { name: "Téléphone/Net", amount: b.phone || 40 },
-  ];
-  const total = expenses.reduce((s, e) => s + e.amount, 0);
-  const remaining = salary - total;
-  const pct = Math.min(100, Math.round((total / salary) * 100));
-  const barColor = pct > 80 ? "var(--dan)" : pct > 60 ? "var(--wrn)" : "var(--ok)";
+function renderFinTab(tab) {
+  const content = el("finContent");
+  if (!content) return;
+  const d = window._finData || {};
+  const month = d.month || currentMonthYear();
 
-  el("budgetContent").innerHTML = `
-    <div class="card-head">
-      <span class="card-title">Budget mensuel</span>
-      <span class="badge b-acc">€${salary}/mois</span>
+  if (tab === "overview") renderFinOverview(content, d);
+  else if (tab === "budget") renderFinBudget(content, d);
+  else if (tab === "transactions") renderFinTransactions(content, d);
+  else if (tab === "goals") renderFinGoals(content, d);
+  else if (tab === "portfolio") renderFinPortfolio(content, d);
+  else if (tab === "market") renderFinMarket(content);
+  else if (tab === "simulator") renderFinSimulator(content);
+  else if (tab === "nl") renderFinNL(content);
+}
+
+function renderFinOverview(el_, d) {
+  const s = d.summary;
+  const score = s?.healthScore ?? 0;
+  const scoreClass = score >= 70 ? "ok" : score >= 40 ? "ok50" : "low";
+  const scoreColor = score >= 70 ? "var(--ok)" : score >= 40 ? "var(--acc)" : "var(--wrn)";
+
+  const income = s?.income?.monthly ?? 0;
+  const expenses = s?.expenses?.monthly ?? 0;
+  const savings = s?.savings?.monthly ?? 0;
+  const savingsRate = s?.savings?.rate ?? 0;
+
+  const alerts = [];
+  if (s?.budget?.overBudget?.length) {
+    s.budget.overBudget.forEach((ob) => {
+      alerts.push(
+        `<div class="fin-alert warning"><span class="fin-alert-ic">⚠️</span><span>Budget exceeded in <strong>${ob.category}</strong>: ${fmtEur(ob.spent)} spent vs ${fmtEur(ob.budget)} limit</span></div>`,
+      );
+    });
+  }
+  if (savingsRate < 10 && income > 0) {
+    alerts.push(
+      `<div class="fin-alert info"><span class="fin-alert-ic">💡</span><span>Savings rate is ${savingsRate.toFixed(0)}% — target 20%+ for financial resilience.</span></div>`,
+    );
+  }
+  if (!alerts.length && income > 0) {
+    alerts.push(
+      `<div class="fin-alert success"><span class="fin-alert-ic">✅</span><span>No budget alerts this month. Keep it up!</span></div>`,
+    );
+  }
+
+  el_.innerHTML = `
+  <!-- Metrics -->
+  <div class="fin-overview-grid">
+    <div class="fin-metric">
+      <div class="fin-metric-label">Monthly Income</div>
+      <div class="fin-metric-value ok">${income > 0 ? fmtEurCompact(income) : "—"}</div>
+      <div class="fin-metric-sub">${s?.income?.sources ?? 0} source${s?.income?.sources !== 1 ? "s" : ""}</div>
     </div>
-    <div class="stat-row"><span class="label">Salaire net</span><span class="value" style="color:var(--ok)">+€${salary}</span></div>
-    ${expenses
+    <div class="fin-metric">
+      <div class="fin-metric-label">Monthly Expenses</div>
+      <div class="fin-metric-value ${expenses > income && income > 0 ? "dan" : ""}">${expenses > 0 ? fmtEurCompact(expenses) : "—"}</div>
+      <div class="fin-metric-sub">${s?.expenses?.transactions ?? 0} transaction${s?.expenses?.transactions !== 1 ? "s" : ""}</div>
+    </div>
+    <div class="fin-metric">
+      <div class="fin-metric-label">Monthly Savings</div>
+      <div class="fin-metric-value ${savings >= 0 ? "ok" : "dan"}">${income > 0 ? fmtEurCompact(savings) : "—"}</div>
+      <div class="fin-metric-sub">${income > 0 ? savingsRate.toFixed(0) + "% savings rate" : "Add income to calculate"}</div>
+    </div>
+    <div class="fin-metric">
+      <div class="fin-metric-label">Portfolio</div>
+      <div class="fin-metric-value acc">${s?.portfolio?.positions > 0 ? s.portfolio.positions + " positions" : "—"}</div>
+      <div class="fin-metric-sub">${s?.portfolio?.positions > 0 ? "Track in Portfolio tab" : "No positions added"}</div>
+    </div>
+  </div>
+
+  <!-- Health Score -->
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Financial Health Score</span>
+      <button class="fin-card-action" onclick="showFinTab('budget')">Review Budget →</button>
+    </div>
+    <div class="fin-health-row">
+      <div>
+        <div class="fin-health-score ${scoreClass}">${score}</div>
+        <div style="font-size:10px;color:var(--txt3);margin-top:3px">/ 100</div>
+      </div>
+      <div style="flex:1">
+        <div class="fin-health-bar" style="margin-bottom:8px">
+          <div class="fin-health-fill" style="width:${score}%;background:${scoreColor}"></div>
+        </div>
+        <div class="fin-health-desc">
+          ${
+            score >= 70
+              ? "Good financial health. Keep tracking and investing consistently."
+              : score >= 40
+                ? "Moderate health. Focus on savings rate and budget adherence."
+                : income === 0
+                  ? "Add your income sources and transactions to get a real score."
+                  : "Start by setting up your budget and savings goals."
+          }
+        </div>
+      </div>
+    </div>
+    <div style="padding: 0 18px 14px; font-size:10.5px; color:var(--txt3)">
+      Score factors: savings rate · budget adherence · goals progress · portfolio presence · income setup
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  ${alerts.length ? `<div class="fin-card"><div class="fin-card-head"><span class="fin-card-title">Alerts</span></div><div class="fin-card-body">${alerts.join("")}</div></div>` : ""}
+
+  <!-- Goals summary -->
+  ${
+    d.goals.length > 0
+      ? `
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Savings Goals</span>
+      <button class="fin-card-action" onclick="showFinTab('goals')">All goals →</button>
+    </div>
+    <div class="fin-card-body">
+      ${d.goals
+        .slice(0, 3)
+        .map((g) => {
+          const pct =
+            g.target_amount > 0
+              ? Math.min(100, (Number(g.current_amount) / Number(g.target_amount)) * 100)
+              : 0;
+          return `<div style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:12.5px">
+            <span style="font-weight:600;color:var(--txt)">${g.icon} ${esc(g.name)}</span>
+            <span style="color:var(--txt3)">${fmtEurCompact(g.current_amount)} / ${fmtEurCompact(g.target_amount)}</span>
+          </div>
+          <div class="fin-goal-bar"><div class="fin-goal-fill" style="width:${pct}%"></div></div>
+        </div>`;
+        })
+        .join("")}
+    </div>
+  </div>`
+      : ""
+  }
+
+  <!-- AI Advisor -->
+  ${renderFinAIBar()}`;
+
+  wireFinAI();
+}
+
+function renderFinBudget(el_, d) {
+  const s = d.summary;
+  const month = d.month;
+  const monthLabel = new Date(month + "-01").toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+  });
+
+  // Build spending by category from transactions
+  const catSpend = {};
+  (d.transactions || [])
+    .filter((t) => t.type === "expense")
+    .forEach((t) => {
+      catSpend[t.category] = (catSpend[t.category] || 0) + Number(t.amount);
+    });
+
+  // Load saved budgets
+  el_.innerHTML = `
+  <!-- Income setup -->
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Income — ${monthLabel}</span>
+      <button class="fin-card-action" onclick="showFinAddIncome()">+ Add income</button>
+    </div>
+    <div class="fin-card-body" id="finIncomeList">
+      <div class="home-loading"><div class="home-spinner" style="width:12px;height:12px;border-width:1.5px"></div>Loading…</div>
+    </div>
+  </div>
+
+  <!-- Budget limits -->
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Budget Limits — ${monthLabel}</span>
+      <button class="fin-card-action" onclick="showFinAddBudget()">+ Set budget</button>
+    </div>
+    <div class="fin-card-body" id="finBudgetList">
+      <div class="home-loading"><div class="home-spinner" style="width:12px;height:12px;border-width:1.5px"></div>Loading…</div>
+    </div>
+  </div>
+
+  <!-- Add income form (hidden) -->
+  <div class="fin-card" id="finAddIncomeCard" style="display:none">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Add Income Source</span>
+      <button class="fin-card-action" onclick="el('finAddIncomeCard').style.display='none'">✕ Cancel</button>
+    </div>
+    <div class="fin-card-body">
+      <div class="fin-form">
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Source</label>
+            <input class="fin-input" id="incSource" placeholder="e.g. ZARA Salary">
+          </div>
+          <div class="fin-form-group" style="max-width:120px">
+            <label class="fin-label">Amount (€)</label>
+            <input class="fin-input" type="number" id="incAmount" placeholder="1800" min="0" step="0.01">
+          </div>
+        </div>
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Frequency</label>
+            <select class="fin-select" id="incFrequency">
+              <option value="monthly">Monthly</option>
+              <option value="weekly">Weekly</option>
+              <option value="yearly">Yearly</option>
+              <option value="once">One-time</option>
+            </select>
+          </div>
+          <div class="fin-form-group">
+            <label class="fin-label">Category</label>
+            <select class="fin-select" id="incCategory">
+              <option value="employment">Employment</option>
+              <option value="freelance">Freelance</option>
+              <option value="investment">Investment</option>
+              <option value="business">Business</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <button class="fin-btn fin-btn-primary" onclick="submitAddIncome()" style="align-self:flex-start">Save Income</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add budget form (hidden) -->
+  <div class="fin-card" id="finAddBudgetCard" style="display:none">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Set Budget Limit</span>
+      <button class="fin-card-action" onclick="el('finAddBudgetCard').style.display='none'">✕ Cancel</button>
+    </div>
+    <div class="fin-card-body">
+      <div class="fin-form">
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Category</label>
+            <select class="fin-select" id="budgCat">
+              ${Object.entries(FIN_CATEGORIES)
+                .map(([k, v]) => `<option value="${k}">${v.icon} ${v.label}</option>`)
+                .join("")}
+            </select>
+          </div>
+          <div class="fin-form-group" style="max-width:130px">
+            <label class="fin-label">Monthly Limit (€)</label>
+            <input class="fin-input" type="number" id="budgAmount" placeholder="500" min="0" step="1">
+          </div>
+        </div>
+        <button class="fin-btn fin-btn-primary" onclick="submitAddBudget('${month}')" style="align-self:flex-start">Save Budget</button>
+      </div>
+    </div>
+  </div>`;
+
+  // Load income list async
+  apiFetch("/api/finance/incomes")
+    .then((incomes) => {
+      const box = el("finIncomeList");
+      if (!box) return;
+      if (!incomes.length) {
+        box.innerHTML = `<div class="fin-empty"><span class="fin-empty-ic">💼</span>No income sources yet.<br>Add your salary and other income to get accurate financial analysis.</div>`;
+        return;
+      }
+      const totalMonthly = incomes.reduce((s, i) => {
+        const a = Number(i.amount);
+        if (i.frequency === "monthly") return s + a;
+        if (i.frequency === "weekly") return s + a * 4.33;
+        if (i.frequency === "yearly") return s + a / 12;
+        return s + a;
+      }, 0);
+      box.innerHTML =
+        incomes
+          .map(
+            (inc) => `
+      <div class="fin-row">
+        <span class="fin-row-label">${esc(inc.source)} <span style="font-size:10px;color:var(--txt3)">(${inc.frequency})</span></span>
+        <span class="fin-row-value ok">${fmtEur(inc.amount)}</span>
+        <button class="fin-row-action" onclick="deleteIncome('${inc.id}')">✕</button>
+      </div>`,
+          )
+          .join("") +
+        `<div class="fin-row" style="border-top:2px solid var(--cb);margin-top:4px">
+        <span class="fin-row-label"><strong>Estimated monthly total</strong></span>
+        <span class="fin-row-value ok"><strong>${fmtEur(totalMonthly)}</strong></span>
+      </div>`;
+    })
+    .catch(() => {
+      const box = el("finIncomeList");
+      if (box) box.innerHTML = `<div class="fin-empty">Could not load income data.</div>`;
+    });
+
+  // Load budget list async
+  apiFetch(`/api/finance/budgets?month=${month}`)
+    .then((budgets) => {
+      const box = el("finBudgetList");
+      if (!box) return;
+      if (!budgets.length) {
+        box.innerHTML = `<div class="fin-empty"><span class="fin-empty-ic">📋</span>No budget limits set for ${monthLabel}.<br>Set monthly limits by category to track spending.</div>`;
+        return;
+      }
+      box.innerHTML = budgets
+        .map((b) => {
+          const spent = catSpend[b.category] || 0;
+          const pct = Math.min(100, b.amount > 0 ? (spent / Number(b.amount)) * 100 : 0);
+          const barColor = pct > 100 ? "var(--dan)" : pct > 80 ? "var(--wrn)" : "var(--ok)";
+          const cat = FIN_CATEGORIES[b.category] || FIN_CATEGORIES.other;
+          return `<div class="fin-budget-item">
+        <div class="fin-budget-row">
+          <span class="fin-budget-name">${cat.icon} ${cat.label}</span>
+          <span class="fin-budget-amounts">${fmtEur(spent)} / ${fmtEur(b.amount)}</span>
+        </div>
+        <div class="fin-budget-bar"><div class="fin-budget-fill" style="width:${pct}%;background:${barColor}"></div></div>
+      </div>`;
+        })
+        .join("");
+    })
+    .catch(() => {});
+}
+
+function renderFinTransactions(el_, d) {
+  const txs = d.transactions || [];
+  const monthLabel = new Date((d.month || currentMonthYear()) + "-01").toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+  });
+
+  el_.innerHTML = `
+  <!-- Add transaction -->
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Add Transaction</span>
+    </div>
+    <div class="fin-card-body">
+      <div class="fin-form">
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Description</label>
+            <input class="fin-input" id="txDesc" placeholder="e.g. Albert Heijn groceries">
+          </div>
+          <div class="fin-form-group" style="max-width:120px">
+            <label class="fin-label">Amount (€)</label>
+            <input class="fin-input" type="number" id="txAmount" placeholder="45.00" min="0" step="0.01">
+          </div>
+        </div>
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Type</label>
+            <select class="fin-select" id="txType">
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+          <div class="fin-form-group">
+            <label class="fin-label">Category</label>
+            <select class="fin-select" id="txCat">
+              ${Object.entries(FIN_CATEGORIES)
+                .map(([k, v]) => `<option value="${k}">${v.icon} ${v.label}</option>`)
+                .join("")}
+            </select>
+          </div>
+          <div class="fin-form-group" style="max-width:150px">
+            <label class="fin-label">Date</label>
+            <input class="fin-input" type="date" id="txDate" value="${new Date().toISOString().slice(0, 10)}">
+          </div>
+        </div>
+        <button class="fin-btn fin-btn-primary" onclick="submitAddTransaction()" style="align-self:flex-start">Add Transaction</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transaction list -->
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Transactions — ${monthLabel}</span>
+      <span style="font-size:11px;color:var(--txt3)">${txs.length} entries</span>
+    </div>
+    <div class="fin-card-body">
+      ${
+        txs.length === 0
+          ? `<div class="fin-empty"><span class="fin-empty-ic">💳</span>No transactions this month.<br>Add your first transaction above.</div>`
+          : txs
+              .map((t) => {
+                const cat = FIN_CATEGORIES[t.category] || FIN_CATEGORIES.other;
+                return `<div class="fin-tx">
+            <div class="fin-tx-ic fin-cat-${t.category}">${cat.icon}</div>
+            <div class="fin-tx-body">
+              <div class="fin-tx-desc">${esc(t.description)}</div>
+              <div class="fin-tx-meta">${esc(t.date)} · ${cat.label}</div>
+            </div>
+            <div class="fin-tx-amount ${t.type}">${t.type === "income" ? "+" : "−"}${fmtEur(t.amount)}</div>
+            <button class="fin-tx-del" onclick="deleteTransaction('${t.id}')">✕</button>
+          </div>`;
+              })
+              .join("")
+      }
+    </div>
+  </div>`;
+}
+
+function renderFinGoals(el_, d) {
+  const goals = d.goals || [];
+
+  el_.innerHTML = `
+  <!-- Add goal -->
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Add Savings Goal</span>
+    </div>
+    <div class="fin-card-body">
+      <div class="fin-form">
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Goal Name</label>
+            <input class="fin-input" id="goalName" placeholder="e.g. Emergency Fund">
+          </div>
+          <div class="fin-form-group" style="max-width:60px">
+            <label class="fin-label">Icon</label>
+            <input class="fin-input" id="goalIcon" placeholder="🎯" maxlength="4">
+          </div>
+        </div>
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Target Amount (€)</label>
+            <input class="fin-input" type="number" id="goalTarget" placeholder="5000" min="1" step="1">
+          </div>
+          <div class="fin-form-group">
+            <label class="fin-label">Monthly Contribution (€)</label>
+            <input class="fin-input" type="number" id="goalContrib" placeholder="150" min="0" step="1">
+          </div>
+          <div class="fin-form-group">
+            <label class="fin-label">Priority</label>
+            <select class="fin-select" id="goalPriority">
+              <option value="high">High</option>
+              <option value="normal" selected>Normal</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+        </div>
+        <button class="fin-btn fin-btn-primary" onclick="submitAddGoal()" style="align-self:flex-start">Create Goal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Goals list -->
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">My Goals</span>
+    </div>
+    <div class="fin-card-body">
+      ${
+        goals.length === 0
+          ? `<div class="fin-empty"><span class="fin-empty-ic">🎯</span>No goals yet.<br>Set your first financial goal to build a plan.</div>`
+          : goals
+              .map((g) => {
+                const pct =
+                  g.target_amount > 0
+                    ? Math.min(100, (Number(g.current_amount) / Number(g.target_amount)) * 100)
+                    : 0;
+                const monthsLeft =
+                  g.monthly_contribution > 0
+                    ? Math.ceil(
+                        (Number(g.target_amount) - Number(g.current_amount)) /
+                          Number(g.monthly_contribution),
+                      )
+                    : null;
+                return `<div class="fin-goal">
+            <div class="fin-goal-row">
+              <span class="fin-goal-ic">${g.icon || "🎯"}</span>
+              <span class="fin-goal-name">${esc(g.name)}</span>
+              <span class="fin-goal-pct">${pct.toFixed(0)}%</span>
+            </div>
+            <div class="fin-goal-amounts">
+              ${fmtEur(g.current_amount)} saved of ${fmtEur(g.target_amount)} target
+              ${monthsLeft ? ` · ~${monthsLeft} months at ${fmtEur(g.monthly_contribution)}/mo` : ""}
+            </div>
+            <div class="fin-goal-bar"><div class="fin-goal-fill${pct >= 100 ? " ok" : ""}" style="width:${pct}%"></div></div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button class="fin-goal-add-btn" onclick="showFinContribute('${g.id}', '${esc(g.name)}', ${Number(g.current_amount)})">+ Add savings</button>
+              <button class="fin-goal-add-btn" style="background:rgba(248,113,113,.1);color:var(--dan)" onclick="deleteGoal('${g.id}')">Remove</button>
+            </div>
+          </div>`;
+              })
+              .join("")
+      }
+    </div>
+  </div>
+
+  <!-- Contribute dialog (hidden) -->
+  <div class="fin-card" id="finContributeCard" style="display:none">
+    <div class="fin-card-head">
+      <span class="fin-card-title" id="finContributeTitle">Add Savings</span>
+      <button class="fin-card-action" onclick="el('finContributeCard').style.display='none'">✕</button>
+    </div>
+    <div class="fin-card-body">
+      <div class="fin-form">
+        <div class="fin-form-group">
+          <label class="fin-label">Amount to add (€)</label>
+          <input class="fin-input" type="number" id="contributeAmount" placeholder="100" min="0" step="0.01">
+        </div>
+        <input type="hidden" id="contributeGoalId">
+        <input type="hidden" id="contributeCurrentAmount">
+        <button class="fin-btn fin-btn-primary" onclick="submitContribute()" style="align-self:flex-start">Add Savings</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderFinPortfolio(el_, d) {
+  const positions = d.portfolio || [];
+  const totalInvested = positions.reduce((s, p) => s + Number(p.quantity) * Number(p.avg_price), 0);
+  const totalValue = positions.reduce(
+    (s, p) => s + (p.currentValue ?? Number(p.quantity) * Number(p.avg_price)),
+    0,
+  );
+  const totalPnL = totalValue - totalInvested;
+  const totalPnLPct = totalInvested > 0 ? (totalPnL / totalInvested) * 100 : 0;
+
+  el_.innerHTML = `
+  <!-- Portfolio summary -->
+  ${
+    positions.length > 0
+      ? `
+  <div class="fin-overview-grid" style="margin-bottom:14px">
+    <div class="fin-metric">
+      <div class="fin-metric-label">Total Invested</div>
+      <div class="fin-metric-value">${fmtEurCompact(totalInvested)}</div>
+      <div class="fin-metric-sub">${positions.length} positions</div>
+    </div>
+    <div class="fin-metric">
+      <div class="fin-metric-label">Current Value</div>
+      <div class="fin-metric-value acc">${fmtEurCompact(totalValue)}</div>
+      <div class="fin-metric-sub">${positions.some((p) => p.liveData) ? "Partly live" : "At cost price"}</div>
+    </div>
+    <div class="fin-metric">
+      <div class="fin-metric-label">Unrealised P&L</div>
+      <div class="fin-metric-value ${totalPnL >= 0 ? "ok" : "dan"}">${totalPnL >= 0 ? "+" : ""}${fmtEurCompact(totalPnL)}</div>
+      <div class="fin-metric-sub">${(totalPnL >= 0 ? "+" : "") + totalPnLPct.toFixed(2)}%</div>
+    </div>
+    <div class="fin-metric">
+      <div class="fin-metric-label">Positions</div>
+      <div class="fin-metric-value">${positions.length}</div>
+      <div class="fin-metric-sub">${positions.filter((p) => p.liveData).length} with live price</div>
+    </div>
+  </div>`
+      : ""
+  }
+
+  <!-- Add position -->
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Add Position</span>
+    </div>
+    <div class="fin-card-body">
+      <div class="fin-form">
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Name</label>
+            <input class="fin-input" id="posName" placeholder="e.g. Vanguard FTSE All-World">
+          </div>
+          <div class="fin-form-group" style="max-width:100px">
+            <label class="fin-label">Ticker</label>
+            <input class="fin-input" id="posTicker" placeholder="VWRL.AS">
+          </div>
+        </div>
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Quantity</label>
+            <input class="fin-input" type="number" id="posQty" placeholder="10" min="0" step="0.000001">
+          </div>
+          <div class="fin-form-group">
+            <label class="fin-label">Avg Price (€)</label>
+            <input class="fin-input" type="number" id="posPrice" placeholder="100.00" min="0" step="0.0001">
+          </div>
+          <div class="fin-form-group">
+            <label class="fin-label">Type</label>
+            <select class="fin-select" id="posType">
+              <option value="etf">ETF</option>
+              <option value="stock">Stock</option>
+              <option value="bond">Bond</option>
+              <option value="crypto">Crypto</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Broker / Platform</label>
+            <input class="fin-input" id="posBroker" placeholder="e.g. DEGIRO">
+          </div>
+          <div class="fin-form-group">
+            <label class="fin-label">Purchase Date</label>
+            <input class="fin-input" type="date" id="posPurchaseDate" value="${new Date().toISOString().slice(0, 10)}">
+          </div>
+        </div>
+        <button class="fin-btn fin-btn-primary" onclick="submitAddPosition()" style="align-self:flex-start">Add Position</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Positions -->
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">My Portfolio</span>
+      <span style="font-size:10px;color:var(--txt3)">Live prices from Yahoo Finance</span>
+    </div>
+    <div class="fin-card-body">
+      ${
+        positions.length === 0
+          ? `<div class="fin-empty"><span class="fin-empty-ic">📈</span>No positions yet.<br>Add your first investment above. DEGIRO and other brokers are not automatically connected — enter positions manually.</div>`
+          : positions
+              .map((p) => {
+                const pnl = p.pnl ?? 0;
+                const pnlPct = p.pnlPct ?? 0;
+                const invested = Number(p.quantity) * Number(p.avg_price);
+                return `<div class="fin-position">
+            <div class="fin-pos-name">
+              <div class="fin-pos-ticker">${esc(p.ticker || p.asset_type?.toUpperCase() || "—")}</div>
+              <div class="fin-pos-full">${esc(p.name)}</div>
+              <div class="fin-pos-qty">${p.quantity} shares · ${fmtEur(Number(p.avg_price))} avg · ${esc(p.broker || "—")}</div>
+            </div>
+            <div class="fin-pos-right">
+              <div class="fin-pos-value">${fmtEur(p.currentValue ?? invested)}</div>
+              <div class="fin-pos-pnl ${pnl >= 0 ? "ok" : "dan"}">${pnl >= 0 ? "+" : ""}${fmtEur(pnl)} (${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(2)}%)</div>
+              ${p.liveData ? "" : `<div style="font-size:9px;color:var(--txt3)">At cost (no live price)</div>`}
+            </div>
+            <button class="fin-tx-del" onclick="deletePosition('${p.id}')">✕</button>
+          </div>`;
+              })
+              .join("")
+      }
+    </div>
+  </div>
+
+  <div class="fin-alert info" style="margin-top:4px">
+    <span class="fin-alert-ic">ℹ️</span>
+    <span>NEXORA never executes trades. All purchases and sales require your explicit action on your broker platform. Portfolio data is for tracking only.</span>
+  </div>`;
+}
+
+async function renderFinMarket(el_) {
+  el_.innerHTML = `<div class="home-loading"><div class="home-spinner"></div>Fetching market data…</div>`;
+
+  const ETF_LIST = [
+    { symbol: "VWRL.AS", name: "Vanguard FTSE All-World (EUR)" },
+    { symbol: "IWDA.AS", name: "iShares Core MSCI World (EUR)" },
+    { symbol: "EUNL.DE", name: "iShares Core MSCI World (EUR, DE)" },
+    { symbol: "IEMA.AS", name: "iShares Core MSCI EM IMI" },
+    { symbol: "VAGF.AS", name: "Vanguard EUR Government Bond" },
+    { symbol: "AAPL", name: "Apple Inc." },
+    { symbol: "MSFT", name: "Microsoft Corp." },
+    { symbol: "BTC-USD", name: "Bitcoin (USD)" },
+    { symbol: "VTI", name: "Vanguard Total Stock Market ETF" },
+    { symbol: "CSPX.AS", name: "iShares Core S&P 500 (EUR)" },
+  ];
+
+  try {
+    const data = await apiFetch(
+      `/api/widgets/finance?symbols=${ETF_LIST.map((e) => e.symbol).join(",")}`,
+    );
+    const quoteMap = {};
+    (data.quotes || []).forEach((q) => {
+      quoteMap[q.symbol] = q;
+    });
+
+    el_.innerHTML = `
+    <div class="fin-card">
+      <div class="fin-card-head">
+        <span class="fin-card-title">Market Quotes</span>
+        <span class="fin-card-action">${data.demo ? "⚠️ Demo data" : "🟢 Live"}</span>
+      </div>
+      <div class="fin-card-body">
+        ${data.demo ? `<div class="fin-alert warning" style="margin-bottom:12px"><span class="fin-alert-ic">⚠️</span><span>Live market data is unavailable. Prices shown are placeholders. Yahoo Finance's unauthenticated endpoint is unreliable — a yfinance proxy or paid data feed would provide reliable quotes.</span></div>` : ""}
+        ${ETF_LIST.map((e) => {
+          const q = quoteMap[e.symbol] || {};
+          const pct = Number(q.changePercent) || 0;
+          return `<div class="fin-quote-row">
+            <span class="fin-quote-symbol">${esc(e.symbol)}</span>
+            <span class="fin-quote-name">${esc(e.name)}</span>
+            <span class="fin-quote-price">${q.price != null ? fmtPrice(q.price, q.currency) : "—"}</span>
+            <span class="fin-quote-pct ${pct >= 0 ? "pf-up" : "pf-down"}">${q.price != null ? fmtPct(pct) : "—"}</span>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>
+
+    <!-- ETF Research Guide -->
+    <div class="fin-card">
+      <div class="fin-card-head">
+        <span class="fin-card-title">ETF Research Guide</span>
+      </div>
+      <div class="fin-card-body">
+        <div class="fin-row">
+          <span class="fin-row-label">Accumulating vs Distributing</span>
+          <span class="fin-row-value acc" style="font-size:11px">ACC reinvests dividends, DIST pays them out. For long-term growth in NL, ACC is typically more tax-efficient under Box 3 (no dividend event, same fictitious yield applies).</span>
+        </div>
+        <div class="fin-row">
+          <span class="fin-row-label">Total Expense Ratio</span>
+          <span class="fin-row-value" style="font-size:11px">Annual cost as % of investment. VWRL: 0.22% · IWDA: 0.20% · EUNL: 0.20%. Lower is better for long-term returns.</span>
+        </div>
+        <div class="fin-row">
+          <span class="fin-row-label">Geographic Exposure</span>
+          <span class="fin-row-value" style="font-size:11px">VWRL: Global ~65% US, 20% Europe, 15% EM. IWDA: Developed markets only. IEMA: Emerging markets only.</span>
+        </div>
+        <div class="fin-row">
+          <span class="fin-row-label">Research Sources</span>
+          <span class="fin-row-value acc" style="font-size:11px">justetf.com · extraetf.com · AFM.nl (NL regulator) · ETF provider websites (Vanguard, iShares)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI for research -->
+    ${renderFinAIBar("🌐 Research an ETF or company for me", "Compare VWRL and IWDA for a long-term investor in the Netherlands", "What is Box 3 and how does it affect ETF investors?")}`;
+    wireFinAI();
+  } catch (e) {
+    el_.innerHTML = `<div class="fin-empty"><span class="fin-empty-ic">⚠️</span>Market data unavailable.<br>${esc(e.message)}</div>`;
+  }
+}
+
+function renderFinSimulator(el_) {
+  el_.innerHTML = `
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Compound Interest Simulator</span>
+    </div>
+    <div class="fin-card-body">
+      <div class="fin-form">
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Initial Capital (€)</label>
+            <input class="fin-input" type="number" id="simInit" value="0" min="0" step="100">
+          </div>
+          <div class="fin-form-group">
+            <label class="fin-label">Monthly Contribution (€)</label>
+            <input class="fin-input" type="number" id="simMonthly" value="200" min="0" step="10">
+          </div>
+        </div>
+        <div class="fin-form-row">
+          <div class="fin-form-group">
+            <label class="fin-label">Investment Period (years)</label>
+            <input class="fin-input" type="number" id="simYears" value="10" min="1" max="50">
+          </div>
+          <div class="fin-form-group">
+            <label class="fin-label">Expected Annual Return (%)</label>
+            <input class="fin-input" type="number" id="simRate" value="7" min="0" max="30" step="0.5">
+          </div>
+        </div>
+        <button class="fin-btn fin-btn-primary" id="simCalcBtn" onclick="calcFinSim()" style="align-self:flex-start">Calculate Scenarios</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="simResult"></div>
+
+  <div class="fin-alert info" style="margin-top:4px">
+    <span class="fin-alert-ic">⚠️</span>
+    <span>These are <strong>hypothetical projections only</strong>. Past performance does not guarantee future results. Dutch Box 3 tax (fictitious yield) applies to investments above €57,684. Returns are not guaranteed. Consult a certified financial advisor (CFP/CFP NL) before making investment decisions.</span>
+  </div>`;
+
+  calcFinSim();
+}
+
+function calcFinSim() {
+  const init = Number(el("simInit")?.value) || 0;
+  const monthly = Number(el("simMonthly")?.value) || 200;
+  const years = Number(el("simYears")?.value) || 10;
+  const baseRate = (Number(el("simRate")?.value) || 7) / 100;
+
+  const scenarios = [
+    { label: "Conservative", rate: Math.max(0, baseRate - 0.02), color: "var(--acc)" },
+    { label: "Base case", rate: baseRate, color: "var(--ok)" },
+    { label: "Optimistic", rate: baseRate + 0.02, color: "#a78bfa" },
+  ];
+
+  function calcFV(init, monthly, years, rate) {
+    const months = years * 12;
+    const mr = rate / 12;
+    let fv = init;
+    for (let i = 0; i < months; i++) fv = (fv + monthly) * (1 + mr);
+    return fv;
+  }
+
+  const invested = init + monthly * years * 12;
+  const results = scenarios.map((s) => ({
+    ...s,
+    fv: calcFV(init, monthly, years, s.rate),
+    gains: calcFV(init, monthly, years, s.rate) - invested,
+  }));
+
+  const box = el("simResult");
+  if (!box) return;
+
+  box.innerHTML = `
+  <div class="fin-card">
+    <div class="fin-card-head">
+      <span class="fin-card-title">Results — ${years} Year${years !== 1 ? "s" : ""}</span>
+    </div>
+    <div class="fin-card-body">
+      <div class="fin-row" style="margin-bottom:4px">
+        <span class="fin-row-label">Total contributions</span>
+        <span class="fin-row-value">${fmtEur(invested)}</span>
+      </div>
+      ${results
+        .map(
+          (r) => `
+      <div class="fin-row">
+        <span class="fin-row-label"><span style="color:${r.color};font-weight:800">${r.label}</span> (${(r.rate * 100).toFixed(1)}%/yr)</span>
+        <span class="fin-row-value" style="color:${r.color}">${fmtEur(r.fv)}</span>
+      </div>
+      <div style="font-size:11px;color:var(--txt3);padding:0 0 6px;text-align:right">Investment gains: +${fmtEur(r.gains)} (${invested > 0 ? ((r.gains / invested) * 100).toFixed(0) : 0}% on capital)</div>`,
+        )
+        .join("")}
+    </div>
+  </div>
+
+  <div class="fin-sim-scenarios">
+    ${results
       .map(
-        (e) =>
-          `<div class="stat-row"><span class="label">${esc(e.name)}</span><span class="value" style="color:var(--dan)">-€${e.amount}</span></div>`,
+        (r) => `
+    <div class="fin-sim-scenario">
+      <div class="fin-sim-label">${r.label}</div>
+      <div class="fin-sim-value" style="color:${r.color}">${fmtEurCompact(r.fv)}</div>
+    </div>`,
       )
       .join("")}
-    <div class="budget-bar"><div class="budget-fill" style="width:${pct}%;background:${barColor}"></div></div>
-    <div class="stat-row" style="margin-top:4px">
-      <span class="label">Charges fixes (${pct}%)</span><span class="value" style="color:var(--dan)">-€${total}</span>
-    </div>
-    <div class="stat-row">
-      <span class="label"><strong>Disponible</strong></span>
-      <span class="value" style="color:var(--ok)"><strong>€${remaining}</strong></span>
-    </div>`;
+  </div>`;
 }
 
-function calcSim() {
-  const monthly = Number(el("simAmount")?.value) || 150;
-  const years = Number(el("simYears")?.value) || 10;
-  const rate = (Number(el("simRate")?.value) || 7) / 100;
-  const months = years * 12;
-  const mr = rate / 12;
-  let fv = 0;
-  for (let i = 0; i < months; i++) fv = (fv + monthly) * (1 + mr);
-  const invested = monthly * months;
-  const gains = fv - invested;
-  const roi = ((gains / invested) * 100).toFixed(1);
+function renderFinNL(el_) {
+  el_.innerHTML = `
+  <div class="fin-alert info" style="margin-bottom:14px">
+    <span class="fin-alert-ic">⚠️</span>
+    <span>Tax rules change. The information below is general and educational. Verify with <a href="https://www.belastingdienst.nl" target="_blank" style="color:var(--acc)">Belastingdienst.nl</a> or a certified NL tax advisor. This is not personalized tax advice.</span>
+  </div>
 
-  el("simResult").innerHTML = `
-    <div class="sg">
-      <div class="sc">
-        <div class="sv" style="color:var(--ok)">€${Math.round(fv).toLocaleString("fr-FR")}</div>
-        <div class="sl">Valeur finale</div>
+  <div class="fin-card">
+    <div class="fin-card-head"><span class="fin-card-title">Dutch Tax Boxes — Overview</span></div>
+    <div class="fin-card-body">
+      <div class="fin-tax-box">
+        <div class="fin-tax-box-title">Box 1 — Income from work and home</div>
+        <div class="fin-tax-box-desc">Covers employment income, freelance income, and imputed rental value of your own home. Progressive tax rates apply.</div>
+        <div class="fin-tax-box-data">2025 rates: up to €75,518 → 36.97% · above → 49.50%</div>
       </div>
-      <div class="sc">
-        <div class="sv" style="color:var(--acc)">€${Math.round(gains).toLocaleString("fr-FR")}</div>
-        <div class="sl">Plus-values</div>
+      <div class="fin-tax-box">
+        <div class="fin-tax-box-title">Box 2 — Substantial interest</div>
+        <div class="fin-tax-box-desc">Applies if you own 5% or more of shares in a company. Dividends and capital gains are taxed here.</div>
+        <div class="fin-tax-box-data">2025 rate: 24.5% on first €67,000 · 31% above that</div>
+      </div>
+      <div class="fin-tax-box">
+        <div class="fin-tax-box-title">Box 3 — Savings and investments</div>
+        <div class="fin-tax-box-desc">Applies to savings, ETFs, stocks, real estate (not primary home). The government assigns a fictitious return regardless of actual gains or losses. Tax is paid on this fictitious return, not on actual capital gains.</div>
+        <div class="fin-tax-box-data">2025: Exempt threshold €57,684 (single) · Fictitious return: savings 1.44%, investments 6.04% · Tax rate: 36% on fictitious income</div>
       </div>
     </div>
-    <div class="stat-row"><span class="label">Capital investi</span><span class="value">€${invested.toLocaleString("fr-FR")}</span></div>
-    <div class="stat-row"><span class="label">Rendement total</span><span class="value" style="color:var(--ok)">${roi}%</span></div>
-    <div class="alert a-w" style="font-size:11.5px;margin-top:10px">
-      <span class="ai">⚠️</span><span>Simulation indicative. Passé ≠ futur. Box 3 NL peut s'appliquer. Consultez un conseiller financier agréé.</span>
-    </div>`;
+  </div>
+
+  <div class="fin-card">
+    <div class="fin-card-head"><span class="fin-card-title">Box 3 — ETF Investors</span></div>
+    <div class="fin-card-body">
+      <div class="fin-row">
+        <span class="fin-row-label">How it works</span>
+        <span class="fin-row-value" style="font-size:11px;text-align:right;max-width:200px">ETFs are classified as investments. You pay tax on 6.04% of portfolio value above €57,684, taxed at 36% — regardless of whether the ETF actually returned 6.04%.</span>
+      </div>
+      <div class="fin-row">
+        <span class="fin-row-label">ACC vs DIST</span>
+        <span class="fin-row-value acc" style="font-size:11px;text-align:right">Both are treated the same under Box 3 — no dividend withholding advantage for ACC. ACC avoids Dutch dividend tax events but Box 3 still applies based on value at Jan 1st.</span>
+      </div>
+      <div class="fin-row">
+        <span class="fin-row-label">Annual tax (example)</span>
+        <span class="fin-row-value" style="font-size:11px;text-align:right">€100k portfolio above threshold → €100k × 6.04% = €6,040 fictitious income → €6,040 × 36% = €2,174/year tax</span>
+      </div>
+      <div class="fin-row">
+        <span class="fin-row-label">Pension (Pensioen)</span>
+        <span class="fin-row-value" style="font-size:11px;text-align:right">Employer pension is Box 1. Lijfrente (annuity savings) can offer Box 1 deductions. Consider maximizing pension contributions before taxable investing.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="fin-card">
+    <div class="fin-card-head"><span class="fin-card-title">Official Sources</span></div>
+    <div class="fin-card-body">
+      ${[
+        {
+          name: "Belastingdienst",
+          desc: "Official Dutch tax authority — filing, rates, Box 3 calculator",
+          url: "https://www.belastingdienst.nl",
+        },
+        {
+          name: "AFM",
+          desc: "Financial Markets Authority — investment regulation, investor protection",
+          url: "https://www.afm.nl/en",
+        },
+        {
+          name: "DNB",
+          desc: "De Nederlandsche Bank — financial stability, pension oversight",
+          url: "https://www.dnb.nl/en",
+        },
+        {
+          name: "Rijksoverheid",
+          desc: "Government information — housing allowances, benefits, tax credits",
+          url: "https://www.rijksoverheid.nl",
+        },
+      ]
+        .map(
+          (s) => `<div class="fin-row">
+        <div>
+          <div class="fin-row-label" style="font-weight:700;color:var(--txt)">${esc(s.name)}</div>
+          <div style="font-size:11px;color:var(--txt3)">${esc(s.desc)}</div>
+        </div>
+        <a href="${s.url}" target="_blank" rel="noopener" class="fin-card-action" style="text-decoration:none">Open ↗</a>
+      </div>`,
+        )
+        .join("")}
+    </div>
+  </div>
+
+  ${renderFinAIBar("🇳🇱 Explain Box 3 for ETF investors", "How does Box 3 affect my VWRL investment in the Netherlands?", "What is the annual general tax credit (heffingskorting) in NL 2025?")}`;
+  wireFinAI();
+}
+
+// ── Finance helper: AI bar template ──
+function renderFinAIBar(...chips) {
+  const defaultChips = chips.length
+    ? chips
+    : [
+        "How much can I save this month?",
+        "Where am I spending too much?",
+        "Analyze my savings goals",
+        "What is my savings rate this month?",
+      ];
+  return `
+  <div class="fin-ai-bar" id="finAiBar" style="margin-top:16px">
+    <div class="fin-ai-label">✦ NEXORA Finance AI</div>
+    <div class="fin-ai-chips">
+      ${defaultChips.map((c) => `<span class="fin-ai-chip" data-prompt="${esc(c)}">${esc(c)}</span>`).join("")}
+    </div>
+    <div class="fin-ai-row">
+      <input class="fin-ai-input" id="finAiInput" placeholder="Ask about your finances…" autocomplete="off">
+      <button class="fin-ai-send" id="finAiSend">▶</button>
+    </div>
+  </div>`;
+}
+
+function wireFinAI() {
+  const input = el("finAiInput");
+  const sendBtn = el("finAiSend");
+  if (!input || !sendBtn) return;
+
+  document.querySelectorAll(".fin-ai-chip[data-prompt]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      input.value = chip.dataset.prompt;
+      input.focus();
+    });
+  });
+
+  async function sendFinAI() {
+    const prompt = input.value.trim();
+    if (!prompt) return;
+    sendBtn.disabled = true;
+    input.value = "";
+
+    // Inject or update response area
+    let responseEl = el("finAiResponse");
+    if (!responseEl) {
+      const bar = el("finAiBar");
+      if (bar) {
+        const div = document.createElement("div");
+        div.className = "fin-ai-response";
+        div.id = "finAiResponse";
+        bar.appendChild(div);
+        responseEl = div;
+      }
+    }
+    if (responseEl)
+      responseEl.innerHTML = `<div class="home-loading"><div class="home-spinner" style="width:12px;height:12px;border-width:1.5px"></div>Thinking…</div>`;
+
+    try {
+      // Get financial context
+      const ctxResp = await apiFetch("/api/finance/ai-context");
+      const systemMsg = `You are NEXORA Finance AI — a personal financial education assistant. You help the user understand their financial situation, budget, and investment options. You are NOT a licensed financial advisor. Always explain that the user is responsible for their own financial decisions and that this is educational, not personalized financial advice.
+
+${ctxResp?.context || "No financial data available yet."}`;
+
+      // Stream via existing chat endpoint
+      await streamFinAI(
+        [
+          { role: "system", content: systemMsg },
+          { role: "user", content: prompt },
+        ],
+        responseEl,
+      );
+    } catch (e) {
+      if (responseEl)
+        responseEl.innerHTML = `<span style="color:var(--dan)">⚠️ ${esc(e.message)}</span>`;
+    } finally {
+      sendBtn.disabled = false;
+    }
+  }
+
+  sendBtn.addEventListener("click", sendFinAI);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendFinAI();
+    }
+  });
+}
+
+async function streamFinAI(messages, outputEl) {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages }),
+  });
+  if (!res.ok) throw new Error(`API error ${res.status}`);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let text = "";
+  outputEl.innerHTML = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = dec.decode(value, { stream: true });
+    for (const line of chunk.split("\n")) {
+      if (!line.startsWith("data: ")) continue;
+      const raw = line.slice(6);
+      if (raw === "[DONE]") continue;
+      try {
+        const delta = JSON.parse(raw)?.choices?.[0]?.delta?.content;
+        if (delta) {
+          text += delta;
+          outputEl.textContent = text;
+        }
+      } catch {}
+    }
+  }
+  if (!text) outputEl.innerHTML = `<span style="color:var(--dan)">No response received.</span>`;
+}
+
+// ── Finance CRUD helpers ──
+function showFinTab(tab) {
+  finActiveTab = tab;
+  document.querySelectorAll(".fin-tab").forEach((t) => {
+    t.classList.toggle("active", t.dataset.tab === tab);
+  });
+  renderFinTab(tab);
+}
+
+function showFinAddIncome() {
+  const c = el("finAddIncomeCard");
+  if (c) {
+    c.style.display = "block";
+    el("incSource")?.focus();
+  }
+}
+
+function showFinAddBudget() {
+  const c = el("finAddBudgetCard");
+  if (c) {
+    c.style.display = "block";
+    el("budgAmount")?.focus();
+  }
+}
+
+function showFinContribute(id, name, currentAmount) {
+  const c = el("finContributeCard");
+  if (c) {
+    c.style.display = "block";
+    el("finContributeTitle").textContent = `Add Savings → ${name}`;
+    el("contributeGoalId").value = id;
+    el("contributeCurrentAmount").value = currentAmount;
+    el("contributeAmount")?.focus();
+  }
+}
+
+async function submitAddIncome() {
+  const source = el("incSource")?.value.trim();
+  const amount = el("incAmount")?.value;
+  if (!source || !amount) return alert("Source and amount are required.");
+  try {
+    await fetch("/api/finance/incomes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source,
+        amount: Number(amount),
+        frequency: el("incFrequency")?.value || "monthly",
+        category: el("incCategory")?.value || "employment",
+      }),
+    });
+    el("finAddIncomeCard").style.display = "none";
+    renderFinance();
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}
+
+async function submitAddBudget(month) {
+  const category = el("budgCat")?.value;
+  const amount = el("budgAmount")?.value;
+  if (!category || !amount) return alert("Category and amount required.");
+  try {
+    await fetch("/api/finance/budgets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category, amount: Number(amount), month_year: month }),
+    });
+    el("finAddBudgetCard").style.display = "none";
+    renderFinance();
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}
+
+async function submitAddTransaction() {
+  const desc = el("txDesc")?.value.trim();
+  const amount = el("txAmount")?.value;
+  if (!desc || !amount) return alert("Description and amount required.");
+  try {
+    await fetch("/api/finance/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        description: desc,
+        amount: Number(amount),
+        type: el("txType")?.value || "expense",
+        category: el("txCat")?.value || "other",
+        date: el("txDate")?.value || new Date().toISOString().slice(0, 10),
+      }),
+    });
+    el("txDesc").value = "";
+    el("txAmount").value = "";
+    // Refresh transaction tab data
+    const txData = await apiFetch(
+      `/api/finance/transactions?month=${window._finData?.month || currentMonthYear()}`,
+    );
+    if (window._finData) window._finData.transactions = txData;
+    renderFinTab("transactions");
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}
+
+async function submitAddGoal() {
+  const name = el("goalName")?.value.trim();
+  const target = el("goalTarget")?.value;
+  if (!name || !target) return alert("Name and target amount required.");
+  try {
+    await fetch("/api/finance/goals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        target_amount: Number(target),
+        monthly_contribution: Number(el("goalContrib")?.value || 0),
+        priority: el("goalPriority")?.value || "normal",
+        icon: el("goalIcon")?.value.trim() || "🎯",
+      }),
+    });
+    const goals = await apiFetch("/api/finance/goals");
+    if (window._finData) window._finData.goals = goals;
+    renderFinTab("goals");
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}
+
+async function submitContribute() {
+  const id = el("contributeGoalId")?.value;
+  const add = Number(el("contributeAmount")?.value) || 0;
+  const current = Number(el("contributeCurrentAmount")?.value) || 0;
+  if (!id || add <= 0) return alert("Enter a valid amount.");
+  try {
+    await fetch(`/api/finance/goals?id=${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_amount: current + add }),
+    });
+    el("finContributeCard").style.display = "none";
+    const goals = await apiFetch("/api/finance/goals");
+    if (window._finData) window._finData.goals = goals;
+    renderFinTab("goals");
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}
+
+async function submitAddPosition() {
+  const name = el("posName")?.value.trim();
+  const price = el("posPrice")?.value;
+  if (!name || !price) return alert("Name and average price required.");
+  try {
+    await fetch("/api/finance/portfolio", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        ticker: el("posTicker")?.value.trim() || null,
+        quantity: Number(el("posQty")?.value || 1),
+        avg_price: Number(price),
+        asset_type: el("posType")?.value || "etf",
+        broker: el("posBroker")?.value.trim() || null,
+        purchase_date: el("posPurchaseDate")?.value || null,
+      }),
+    });
+    const portfolio = await apiFetch("/api/finance/portfolio");
+    if (window._finData) window._finData.portfolio = portfolio;
+    renderFinTab("portfolio");
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}
+
+async function deleteIncome(id) {
+  if (!confirm("Remove this income source?")) return;
+  await fetch(`/api/finance/incomes?id=${id}`, { method: "DELETE" });
+  renderFinance();
+}
+
+async function deleteTransaction(id) {
+  if (!confirm("Delete this transaction?")) return;
+  await fetch(`/api/finance/transactions?id=${id}`, { method: "DELETE" });
+  const txData = await apiFetch(
+    `/api/finance/transactions?month=${window._finData?.month || currentMonthYear()}`,
+  );
+  if (window._finData) window._finData.transactions = txData;
+  renderFinTab("transactions");
+}
+
+async function deleteGoal(id) {
+  if (!confirm("Delete this goal? This cannot be undone.")) return;
+  await fetch(`/api/finance/goals?id=${id}`, { method: "DELETE" });
+  const goals = await apiFetch("/api/finance/goals");
+  if (window._finData) window._finData.goals = goals;
+  renderFinTab("goals");
+}
+
+async function deletePosition(id) {
+  if (!confirm("Remove this portfolio position?")) return;
+  await fetch(`/api/finance/portfolio?id=${id}`, { method: "DELETE" });
+  const portfolio = await apiFetch("/api/finance/portfolio");
+  if (window._finData) window._finData.portfolio = portfolio;
+  renderFinTab("portfolio");
 }
 
 // ══ WORK & PROJECTS ══════════════════════════════════════════════════════
