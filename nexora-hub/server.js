@@ -3356,6 +3356,11 @@ async function requestHandler(req, res) {
       return await handleFinanceAPI(req, res, url);
     }
 
+    // ── Intelligence API ─────────────────────────────────────────────────────
+    if (url.pathname.startsWith("/api/intel/")) {
+      return await handleIntelAPI(req, res, url);
+    }
+
     return serveStatic(req, res);
   } catch (err) {
     sendJSON(res, 500, { error: "Internal error", detail: err.message });
@@ -3744,6 +3749,460 @@ async function handleFinanceAPI(req, res, url) {
 function currentMonthYear() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// INTELLIGENCE API — Personal Global Intelligence Center
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── Intelligence RSS feed catalog ────────────────────────────────────────────
+const INTEL_FEEDS = {
+  world: [
+    { url: "https://feeds.bbci.co.uk/news/world/rss.xml", source: "BBC World", lang: "en" },
+    { url: "https://rss.dw.com/rdf/rss-en-all", source: "Deutsche Welle", lang: "en" },
+    { url: "https://www.france24.com/en/rss", source: "France 24", lang: "en" },
+  ],
+  europe: [
+    { url: "https://feeds.bbci.co.uk/news/world/europe/rss.xml", source: "BBC Europe", lang: "en" },
+    { url: "https://www.france24.com/en/europe/rss", source: "France 24 Europe", lang: "en" },
+  ],
+  algeria: [
+    { url: "https://www.aps.dz/en/feed/", source: "APS Algeria (Official)", lang: "en" },
+    { url: "https://feeds.bbci.co.uk/news/world/africa/rss.xml", source: "BBC Africa", lang: "en" },
+    { url: "https://rss.dw.com/rdf/rss-en-africa", source: "Deutsche Welle Africa", lang: "en" },
+  ],
+  ukraine: [
+    {
+      url: "https://www.ukrinform.net/rss/block-lastnews",
+      source: "Ukrinform (Official)",
+      lang: "en",
+    },
+    { url: "https://feeds.bbci.co.uk/news/world/europe/rss.xml", source: "BBC Europe", lang: "en" },
+  ],
+  nl: [
+    { url: "https://www.dutchnews.nl/feed/", source: "DutchNews.nl", lang: "en" },
+    { url: "https://feeds.bbci.co.uk/news/world/europe/rss.xml", source: "BBC Europe", lang: "en" },
+  ],
+  tech: [
+    { url: "https://hnrss.org/frontpage", source: "Hacker News", lang: "en" },
+    {
+      url: "https://feeds.bbci.co.uk/news/technology/rss.xml",
+      source: "BBC Technology",
+      lang: "en",
+    },
+    { url: "https://techcrunch.com/feed/", source: "TechCrunch", lang: "en" },
+    { url: "https://feeds.feedburner.com/venturebeat/SZYF", source: "VentureBeat AI", lang: "en" },
+  ],
+  business: [
+    { url: "https://feeds.bbci.co.uk/news/business/rss.xml", source: "BBC Business", lang: "en" },
+    { url: "https://feeds.bbci.co.uk/news/world/rss.xml", source: "BBC World", lang: "en" },
+  ],
+};
+
+// ── Simple in-memory cache for Intel feeds ────────────────────────────────────
+const INTEL_CACHE = {};
+const INTEL_TTL = 15 * 60 * 1000; // 15 minutes
+
+async function fetchIntelFeed(feedDef) {
+  const cacheKey = feedDef.url;
+  const cached = INTEL_CACHE[cacheKey];
+  if (cached && Date.now() - cached.at < INTEL_TTL) return cached.items;
+  try {
+    const xml = await fetchText(feedDef.url, {
+      headers: { "User-Agent": "nexora-intel/1.0 (intelligence aggregator)" },
+    });
+    const items = parseRSS(xml)
+      .slice(0, 15)
+      .map((i) => ({
+        title: i.title,
+        summary: (i.description || "").slice(0, 300),
+        link: i.link,
+        pubDate: i.pubDate,
+        source: feedDef.source,
+        lang: feedDef.lang,
+      }));
+    INTEL_CACHE[cacheKey] = { at: Date.now(), items };
+    return items;
+  } catch (_) {
+    return [];
+  }
+}
+
+async function fetchIntelCategory(cat) {
+  const feeds = INTEL_FEEDS[cat] || [];
+  const results = await Promise.allSettled(feeds.map(fetchIntelFeed));
+  const all = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  // Deduplicate by title similarity and sort by pubDate desc
+  const seen = new Set();
+  return all
+    .filter((a) => {
+      const key = a.title.slice(0, 60).toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => {
+      const da = a.pubDate ? new Date(a.pubDate).getTime() : 0;
+      const db = b.pubDate ? new Date(b.pubDate).getTime() : 0;
+      return db - da;
+    });
+}
+
+// ── Market data with multiple fallbacks ──────────────────────────────────────
+const MARKET_CACHE = { data: null, at: 0 };
+const MARKET_TTL = 10 * 60 * 1000; // 10 minutes
+
+async function fetchMarketData() {
+  if (MARKET_CACHE.data && Date.now() - MARKET_CACHE.at < MARKET_TTL) {
+    return MARKET_CACHE.data;
+  }
+
+  const result = {
+    fetchedAt: new Date().toISOString(),
+    crypto: [],
+    fx: [],
+    indices: [],
+    etfs: [],
+    sources: [],
+  };
+
+  // CoinGecko — crypto (free, no auth)
+  try {
+    const cg = await fetchJSON(
+      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd,eur&include_24hr_change=true&include_last_updated_at=true",
+      { headers: { "User-Agent": "nexora-intel/1.0" } },
+    );
+    if (cg?.bitcoin) {
+      result.crypto.push({
+        symbol: "BTC",
+        name: "Bitcoin",
+        priceUsd: cg.bitcoin.usd,
+        priceEur: cg.bitcoin.eur,
+        change24h: cg.bitcoin.usd_24h_change,
+        source: "CoinGecko",
+        status: "live",
+      });
+    }
+    if (cg?.ethereum) {
+      result.crypto.push({
+        symbol: "ETH",
+        name: "Ethereum",
+        priceUsd: cg.ethereum.usd,
+        priceEur: cg.ethereum.eur,
+        change24h: cg.ethereum.usd_24h_change,
+        source: "CoinGecko",
+        status: "live",
+      });
+    }
+    result.sources.push("CoinGecko");
+  } catch (_) {}
+
+  // ExchangeRate-API — FX rates (free, no auth)
+  try {
+    const fx = await fetchJSON("https://open.er-api.com/v6/latest/EUR", {
+      headers: { "User-Agent": "nexora-intel/1.0" },
+    });
+    if (fx?.rates) {
+      const pairs = [
+        { pair: "EUR/USD", base: "EUR", quote: "USD", rate: fx.rates.USD },
+        { pair: "EUR/GBP", base: "EUR", quote: "GBP", rate: fx.rates.GBP },
+        { pair: "EUR/CHF", base: "EUR", quote: "CHF", rate: fx.rates.CHF },
+        { pair: "EUR/JPY", base: "EUR", quote: "JPY", rate: fx.rates.JPY },
+      ];
+      result.fx = pairs.filter((p) => p.rate != null);
+      result.sources.push("ExchangeRate-API");
+    }
+  } catch (_) {}
+
+  // Stooq — stock indices via CSV (free, no auth) — SPY, QQQ as S&P500/Nasdaq proxy
+  const STOOQ_INDICES = [
+    { symbol: "^SPX", name: "S&P 500" },
+    { symbol: "^NDX", name: "Nasdaq 100" },
+    { symbol: "^DJI", name: "Dow Jones" },
+    { symbol: "^SX5E", name: "STOXX Europe 600" },
+    { symbol: "^DAX", name: "DAX" },
+    { symbol: "^AEX", name: "AEX" },
+    { symbol: "^FTSE", name: "FTSE 100" },
+    { symbol: "^CAC", name: "CAC 40" },
+  ];
+  const stooqResults = await Promise.allSettled(
+    STOOQ_INDICES.map(async ({ symbol, name }) => {
+      const encoded = encodeURIComponent(symbol.toLowerCase());
+      const csv = await fetchText(`https://stooq.com/q/d/l/?s=${encoded}&i=d`, {
+        headers: { "User-Agent": "nexora-intel/1.0" },
+      });
+      const lines = csv.trim().split("\n");
+      if (lines.length < 2) throw new Error("no data");
+      const last = lines[lines.length - 1].split(",");
+      const prev = lines.length >= 3 ? lines[lines.length - 2].split(",") : null;
+      const close = parseFloat(last[4]); // Date,Open,High,Low,Close
+      const prevClose = prev ? parseFloat(prev[4]) : null;
+      const change = prevClose ? ((close - prevClose) / prevClose) * 100 : null;
+      return {
+        symbol: symbol.replace("^", ""),
+        name,
+        close,
+        change,
+        date: last[0],
+        source: "Stooq",
+        status: "delayed",
+      };
+    }),
+  );
+  const goodIndices = stooqResults
+    .filter((r) => r.status === "fulfilled" && !isNaN(r.value.close))
+    .map((r) => r.value);
+  if (goodIndices.length > 0) {
+    result.indices = goodIndices;
+    result.sources.push("Stooq");
+  }
+
+  // Yahoo Finance v8 — ETF watchlist (try alternative endpoint)
+  const ETF_SYMBOLS = ["VWRL.AS", "IWDA.AS", "EUNL.DE", "VTI", "CSPX.AS"];
+  try {
+    const yahooJson = await fetchJSON(
+      `https://query2.finance.yahoo.com/v8/finance/spark?symbols=${ETF_SYMBOLS.join(",")}&range=1d&interval=1d`,
+      {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+        },
+      },
+    );
+    const sparkResult = yahooJson?.spark?.result || [];
+    const etfs = sparkResult
+      .filter((r) => r?.response?.[0])
+      .map((r) => {
+        const resp = r.response[0];
+        const meta = resp.meta || {};
+        return {
+          symbol: meta.symbol || r.symbol,
+          currency: meta.currency || "EUR",
+          close: meta.regularMarketPrice || meta.previousClose || null,
+          prevClose: meta.chartPreviousClose || meta.previousClose || null,
+          change:
+            meta.regularMarketPrice && meta.chartPreviousClose
+              ? ((meta.regularMarketPrice - meta.chartPreviousClose) / meta.chartPreviousClose) *
+                100
+              : null,
+          status: meta.regularMarketPrice ? "live" : "delayed",
+          source: "Yahoo Finance",
+        };
+      });
+    if (etfs.length > 0) {
+      result.etfs = etfs;
+      result.sources.push("Yahoo Finance");
+    }
+  } catch (_) {
+    // ETF data unavailable — show placeholder with clear status
+    result.etfs = ETF_SYMBOLS.map((s) => ({
+      symbol: s,
+      close: null,
+      change: null,
+      status: "unavailable",
+      source: "Yahoo Finance (unavailable)",
+      currency: "EUR",
+    }));
+  }
+
+  MARKET_CACHE.data = result;
+  MARKET_CACHE.at = Date.now();
+  return result;
+}
+
+// ── Main Intelligence API handler ─────────────────────────────────────────────
+async function handleIntelAPI(req, res, url) {
+  const sub = url.pathname.replace("/api/intel/", "");
+
+  // GET /api/intel/feeds?cat=world|algeria|ukraine|nl|tech|europe|business
+  if (sub === "feeds" && req.method === "GET") {
+    const cat = url.searchParams.get("cat") || "world";
+    const limit = parseInt(url.searchParams.get("limit") || "20", 10);
+    try {
+      const articles = await fetchIntelCategory(cat);
+      const feeds = INTEL_FEEDS[cat] || [];
+      return sendJSON(res, 200, {
+        cat,
+        articles: articles.slice(0, limit),
+        total: articles.length,
+        sources: feeds.map((f) => f.source),
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      return sendJSON(res, 200, {
+        cat,
+        articles: [],
+        total: 0,
+        sources: [],
+        error: err.message,
+        fetchedAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  // GET /api/intel/markets — comprehensive market data
+  if (sub === "markets" && req.method === "GET") {
+    try {
+      const data = await fetchMarketData();
+      return sendJSON(res, 200, data);
+    } catch (err) {
+      return sendJSON(res, 200, {
+        crypto: [],
+        fx: [],
+        indices: [],
+        etfs: [],
+        error: err.message,
+        fetchedAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  // GET /api/intel/overview — top stories from all categories for dashboard
+  if (sub === "overview" && req.method === "GET") {
+    try {
+      const [world, tech, nl, markets] = await Promise.allSettled([
+        fetchIntelCategory("world"),
+        fetchIntelCategory("tech"),
+        fetchIntelCategory("nl"),
+        fetchMarketData(),
+      ]);
+      const worldArticles = world.status === "fulfilled" ? world.value.slice(0, 3) : [];
+      const techArticles = tech.status === "fulfilled" ? tech.value.slice(0, 2) : [];
+      const nlArticles = nl.status === "fulfilled" ? nl.value.slice(0, 2) : [];
+      return sendJSON(res, 200, {
+        briefing: [...worldArticles, ...nlArticles, ...techArticles],
+        markets: markets.status === "fulfilled" ? markets.value : null,
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      return sendJSON(res, 200, { briefing: [], markets: null, error: err.message });
+    }
+  }
+
+  // GET /api/intel/immigration — official immigration updates
+  if (sub === "immigration" && req.method === "GET") {
+    try {
+      // Filter DutchNews for immigration-related articles
+      const articles = await fetchIntelCategory("nl");
+      const keywords = [
+        "immigrat",
+        "asylum",
+        "ind ",
+        "temporar",
+        "protect",
+        "visa",
+        "residence",
+        "permit",
+        "refugee",
+        "ukraine",
+        "status",
+        "verblijf",
+      ];
+      const filtered = articles.filter((a) => {
+        const text = (a.title + " " + a.summary).toLowerCase();
+        return keywords.some((kw) => text.includes(kw));
+      });
+      return sendJSON(res, 200, {
+        articles: filtered.slice(0, 10),
+        official_sources: [
+          { name: "IND - Immigration and Naturalisation Service", url: "https://ind.nl/en" },
+          {
+            name: "Rijksoverheid.nl - Immigration",
+            url: "https://www.rijksoverheid.nl/onderwerpen/immigratie",
+          },
+          {
+            name: "EU Temporary Protection (European Commission)",
+            url: "https://home-affairs.ec.europa.eu/policies/migration-and-asylum/common-european-asylum-system/temporary-protection_en",
+          },
+          {
+            name: "EUR-Lex - Council Decision 2022/382",
+            url: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32022D0382",
+          },
+        ],
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      return sendJSON(res, 200, { articles: [], official_sources: [], error: err.message });
+    }
+  }
+
+  // GET /api/intel/saved — list saved articles (Supabase)
+  if (sub === "saved" && req.method === "GET") {
+    try {
+      const rows = await sbQuery("intel_saved", {});
+      return sendJSON(res, 200, rows);
+    } catch (_) {
+      return sendJSON(res, 200, []);
+    }
+  }
+
+  // POST /api/intel/saved — save article
+  if (sub === "saved" && req.method === "POST") {
+    const body = JSON.parse((await readBody(req)) || "{}");
+    try {
+      const row = await sbInsert("intel_saved", {
+        title: body.title || "",
+        url: body.url || "",
+        source: body.source || "",
+        summary: body.summary || "",
+        category: body.category || "world",
+        saved_at: new Date().toISOString(),
+      });
+      return sendJSON(res, 200, row);
+    } catch (err) {
+      return sendJSON(res, 500, { error: err.message });
+    }
+  }
+
+  // DELETE /api/intel/saved?id=
+  if (sub === "saved" && req.method === "DELETE") {
+    const id = url.searchParams.get("id");
+    try {
+      if (id) await sbDelete("intel_saved", "id", id);
+      return sendJSON(res, 200, { ok: true });
+    } catch (err) {
+      return sendJSON(res, 500, { error: err.message });
+    }
+  }
+
+  // GET /api/intel/watchlists — list watchlists
+  if (sub === "watchlists" && req.method === "GET") {
+    try {
+      const rows = await sbQuery("intel_watchlists", {});
+      return sendJSON(res, 200, rows);
+    } catch (_) {
+      return sendJSON(res, 200, []);
+    }
+  }
+
+  // POST /api/intel/watchlists — create watchlist
+  if (sub === "watchlists" && req.method === "POST") {
+    const body = JSON.parse((await readBody(req)) || "{}");
+    try {
+      const row = await sbInsert("intel_watchlists", {
+        name: body.name || "My Watchlist",
+        keywords: body.keywords || "",
+        category: body.category || "world",
+        icon: body.icon || "📡",
+        active: true,
+      });
+      return sendJSON(res, 200, row);
+    } catch (err) {
+      return sendJSON(res, 500, { error: err.message });
+    }
+  }
+
+  // DELETE /api/intel/watchlists?id=
+  if (sub === "watchlists" && req.method === "DELETE") {
+    const id = url.searchParams.get("id");
+    try {
+      if (id) await sbDelete("intel_watchlists", "id", id);
+      return sendJSON(res, 200, { ok: true });
+    } catch (err) {
+      return sendJSON(res, 500, { error: err.message });
+    }
+  }
+
+  return sendJSON(res, 404, { error: "Intel route not found" });
 }
 
 const server = http.createServer(requestHandler);

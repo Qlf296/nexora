@@ -233,7 +233,6 @@ allNavItems.forEach((t) =>
 el("refreshCmd")?.addEventListener("click", renderCmd);
 el("refreshInbox")?.addEventListener("click", renderInbox);
 el("refreshBiz")?.addEventListener("click", renderBiz);
-el("refreshIntel")?.addEventListener("click", renderIntel);
 el("refreshFin")?.addEventListener("click", renderFinance);
 el("refreshWork")?.addEventListener("click", renderWork);
 el("refreshLife")?.addEventListener("click", loadDailyLifeFrame);
@@ -1328,68 +1327,699 @@ async function renderBiz() {
 
 // ══ INTELLIGENCE ════════════════════════════════════════════════════════
 
+// ══ INTELLIGENCE — PERSONAL GLOBAL INTELLIGENCE CENTER ═══════════════════
+
+const INTEL_TABS = [
+  { id: "overview", icon: "🏠", label: "Overview" },
+  { id: "global", icon: "🌍", label: "Global" },
+  { id: "markets", icon: "📈", label: "Markets" },
+  { id: "algeria", icon: "🇩🇿", label: "Algeria" },
+  { id: "ukraine", icon: "🇺🇦", label: "Ukraine" },
+  { id: "netherlands", icon: "🇳🇱", label: "Netherlands" },
+  { id: "immigration", icon: "🛂", label: "IND & Immigration" },
+  { id: "tech", icon: "🤖", label: "Tech & AI" },
+  { id: "research", icon: "🔬", label: "Research" },
+  { id: "watchlists", icon: "📡", label: "Watchlists" },
+  { id: "saved", icon: "🔖", label: "Saved" },
+];
+
+const INTEL_CAT_ICONS = {
+  world: "🌍",
+  europe: "🇪🇺",
+  algeria: "🇩🇿",
+  ukraine: "🇺🇦",
+  nl: "🇳🇱",
+  tech: "🤖",
+  business: "📊",
+  immigration: "🛂",
+};
+
+function intelRelTime(dateStr) {
+  if (!dateStr) return "";
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+function intelArticleHTML(a, cat) {
+  const icon = INTEL_CAT_ICONS[cat] || "📰";
+  return `<div class="intel-article" onclick="intelOpenArticle('${encodeURIComponent(a.link || "")}')">
+    <div class="intel-article-ic">${icon}</div>
+    <div class="intel-article-body">
+      <div class="intel-article-title"><a href="${esc(a.link || "#")}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(a.title || "")}</a></div>
+      <div class="intel-article-meta">
+        <span class="intel-article-source">${esc(a.source || "")}</span>
+        <span class="intel-article-time">${intelRelTime(a.pubDate)}</span>
+      </div>
+      ${a.summary ? `<div class="intel-article-summary">${esc(a.summary)}</div>` : ""}
+      <div class="intel-article-actions">
+        <a href="${esc(a.link || "#")}" target="_blank" rel="noopener" class="intel-article-btn">Read →</a>
+        <button class="intel-article-btn save" onclick="event.stopPropagation();intelSaveArticle(${encodeURIComponent(JSON.stringify({ title: a.title, url: a.link, source: a.source, summary: a.summary, category: cat }))})">🔖 Save</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function intelOpenArticle(encodedUrl) {
+  const url = decodeURIComponent(encodedUrl);
+  if (url && url !== "#") window.open(url, "_blank", "noopener");
+}
+
+async function intelSaveArticle(encodedData) {
+  try {
+    const data = JSON.parse(decodeURIComponent(encodedData));
+    await apiFetch("/api/intel/saved", { method: "POST", body: JSON.stringify(data) });
+    showToast("Article saved to Intelligence");
+  } catch (_) {
+    showToast("Save failed", "error");
+  }
+}
+
+async function intelDeleteSaved(id) {
+  try {
+    await apiFetch(`/api/intel/saved?id=${id}`, { method: "DELETE" });
+    renderIntelTab("saved");
+  } catch (_) {}
+}
+
+async function intelDeleteWatchlist(id) {
+  try {
+    await apiFetch(`/api/intel/watchlists?id=${id}`, { method: "DELETE" });
+    renderIntelTab("watchlists");
+  } catch (_) {}
+}
+
+function showIntelTab(tabId) {
+  document
+    .querySelectorAll(".intel-tab")
+    .forEach((t) => t.classList.toggle("active", t.dataset.tab === tabId));
+  document
+    .querySelectorAll(".intel-section")
+    .forEach((s) => s.classList.toggle("active", s.id === `intel-sec-${tabId}`));
+  window._intelActiveTab = tabId;
+  renderIntelTab(tabId);
+}
+
+async function renderIntelTab(tabId) {
+  const sec = el(`intel-sec-${tabId}`);
+  if (!sec) return;
+  sec.innerHTML = `<div class="intel-loading">⟳ Loading ${tabId}…</div>`;
+
+  try {
+    if (tabId === "overview") await renderIntelOverview(sec);
+    else if (tabId === "global") await renderIntelFeed(sec, "world", "World News");
+    else if (tabId === "markets") await renderIntelMarkets(sec);
+    else if (tabId === "algeria")
+      await renderIntelCountry(
+        sec,
+        "algeria",
+        "🇩🇿",
+        "Algeria",
+        "Official sources · APS · BBC Africa · DW",
+      );
+    else if (tabId === "ukraine")
+      await renderIntelCountry(
+        sec,
+        "ukraine",
+        "🇺🇦",
+        "Ukraine",
+        "Ukrinform (official) · BBC Europe",
+      );
+    else if (tabId === "netherlands")
+      await renderIntelCountry(sec, "nl", "🇳🇱", "Netherlands", "DutchNews.nl · BBC Europe");
+    else if (tabId === "immigration") await renderIntelImmigration(sec);
+    else if (tabId === "tech") await renderIntelFeed(sec, "tech", "Technology & AI");
+    else if (tabId === "research") await renderIntelResearch(sec);
+    else if (tabId === "watchlists") await renderIntelWatchlists(sec);
+    else if (tabId === "saved") await renderIntelSaved(sec);
+  } catch (err) {
+    sec.innerHTML = `<div class="intel-empty"><span class="intel-empty-ic">⚠️</span>Error loading: ${esc(err.message)}</div>`;
+  }
+}
+
+async function renderIntelOverview(sec) {
+  const [ovData, mkData] = await Promise.allSettled([
+    apiFetch("/api/intel/overview"),
+    apiFetch("/api/intel/markets"),
+  ]);
+
+  const ov = ovData.status === "fulfilled" ? ovData.value : null;
+  const mk = mkData.status === "fulfilled" ? mkData.value : null;
+
+  let html = "";
+
+  // Market snapshot
+  if (mk) {
+    const btc = mk.crypto?.find((c) => c.symbol === "BTC");
+    const eth = mk.crypto?.find((c) => c.symbol === "ETH");
+    const eur = mk.fx?.find((f) => f.pair === "EUR/USD");
+    const sp = mk.indices?.find((i) => i.symbol === "SPX");
+    const aex = mk.indices?.find((i) => i.symbol === "AEX");
+
+    const mkStat = (label, val, chg) => {
+      const c = chg != null ? (chg >= 0 ? "#34d399" : "#f87171") : "var(--txt3)";
+      const sign = chg != null ? (chg >= 0 ? "+" : "") : "";
+      const sub =
+        chg != null
+          ? `<div class="intel-stat-sub" style="color:${c}">${sign}${chg.toFixed(2)}%</div>`
+          : `<div class="intel-stat-sub">—</div>`;
+      return `<div class="intel-stat"><div class="intel-stat-label">${label}</div><div class="intel-stat-value">${val}</div>${sub}</div>`;
+    };
+
+    html += `<div class="intel-overview-grid">
+      ${btc ? mkStat("Bitcoin", "$" + (btc.priceUsd || 0).toLocaleString(), btc.change24h) : ""}
+      ${eur ? mkStat("EUR/USD", eur.rate.toFixed(4), null) : ""}
+      ${sp ? mkStat("S&P 500", sp.close.toLocaleString(), sp.change) : ""}
+      ${aex ? mkStat("AEX", aex.close.toFixed(1), aex.change) : ""}
+    </div>`;
+  }
+
+  // Top briefing
+  const articles = ov?.briefing || [];
+  if (articles.length > 0) {
+    html += `<div class="intel-card">
+      <div class="intel-card-head">
+        <span class="intel-card-title">📰 Today's Briefing</span>
+        <span class="intel-ts">Updated ${intelRelTime(ov?.fetchedAt)}</span>
+      </div>
+      <div class="intel-card-body">${articles.map((a) => intelArticleHTML(a, "world")).join("")}</div>
+    </div>`;
+  } else {
+    html += `<div class="intel-empty"><span class="intel-empty-ic">📡</span>Loading world briefing…<br><small>RSS feeds may take a moment on first load.</small></div>`;
+  }
+
+  // Quick links
+  html += `<div class="intel-card">
+    <div class="intel-card-head"><span class="intel-card-title">🔗 Official Sources</span></div>
+    <div class="intel-card-body">
+      ${[
+        {
+          name: "IND — Netherlands",
+          url: "https://ind.nl/en",
+          desc: "Immigration & Naturalisation Service",
+        },
+        {
+          name: "Rijksoverheid.nl",
+          url: "https://www.rijksoverheid.nl",
+          desc: "Official Dutch Government",
+        },
+        {
+          name: "EC — Migration & Asylum",
+          url: "https://home-affairs.ec.europa.eu/policies/migration-and-asylum_en",
+          desc: "EU Commission policy",
+        },
+        {
+          name: "APS Algeria",
+          url: "https://www.aps.dz/en",
+          desc: "Official Algerian News Agency",
+        },
+        {
+          name: "Ukrinform",
+          url: "https://www.ukrinform.net",
+          desc: "Official Ukrainian News Agency",
+        },
+      ]
+        .map(
+          ({ name, url, desc }) => `
+        <div class="intel-official-link">
+          <div>
+            <div class="intel-official-name">${esc(name)}</div>
+            <div class="intel-official-desc">${esc(desc)}</div>
+          </div>
+          <a href="${esc(url)}" target="_blank" rel="noopener" class="intel-article-btn">Open →</a>
+        </div>`,
+        )
+        .join("")}
+    </div>
+  </div>`;
+
+  sec.innerHTML = html;
+}
+
+async function renderIntelFeed(sec, cat, title) {
+  const data = await apiFetch(`/api/intel/feeds?cat=${cat}&limit=20`);
+  const articles = data.articles || [];
+  const sources = data.sources || [];
+
+  let html = `<div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">`;
+  sources.forEach((s) => {
+    html += `<span class="intel-source-pill official">📡 ${esc(s)}</span>`;
+  });
+  html += `</div>`;
+
+  if (articles.length === 0) {
+    html += `<div class="intel-empty"><span class="intel-empty-ic">📡</span>No articles loaded yet.<br><small>RSS feeds may take a moment. Try refreshing.</small></div>`;
+  } else {
+    html += `<div class="intel-card">
+      <div class="intel-card-head">
+        <span class="intel-card-title">${title} · ${articles.length} articles</span>
+        <span class="intel-ts">${intelRelTime(data.fetchedAt)}</span>
+      </div>
+      <div class="intel-card-body">${articles.map((a) => intelArticleHTML(a, cat)).join("")}</div>
+    </div>`;
+  }
+
+  sec.innerHTML = html;
+}
+
+async function renderIntelCountry(sec, cat, flag, name, sourceDesc) {
+  const data = await apiFetch(`/api/intel/feeds?cat=${cat}&limit=20`);
+  const articles = data.articles || [];
+
+  let html = `<div class="intel-country-header">
+    <span class="intel-country-flag">${flag}</span>
+    <div>
+      <div class="intel-country-name">${name}</div>
+      <div class="intel-country-desc">${sourceDesc}</div>
+    </div>
+  </div>`;
+
+  const sources = data.sources || [];
+  html += `<div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px">`;
+  sources.forEach((s) => {
+    html += `<span class="intel-source-pill official">📡 ${esc(s)}</span>`;
+  });
+  html += `</div>`;
+
+  if (articles.length === 0) {
+    html += `<div class="intel-empty"><span class="intel-empty-ic">📡</span>No recent articles.<br><small>Try again in a moment.</small></div>`;
+  } else {
+    html += `<div class="intel-card">
+      <div class="intel-card-head">
+        <span class="intel-card-title">${articles.length} articles</span>
+        <span class="intel-ts">${intelRelTime(data.fetchedAt)}</span>
+      </div>
+      <div class="intel-card-body">${articles.map((a) => intelArticleHTML(a, cat)).join("")}</div>
+    </div>`;
+  }
+
+  sec.innerHTML = html;
+}
+
+async function renderIntelMarkets(sec) {
+  const mk = await apiFetch("/api/intel/markets");
+
+  let html = `<div class="intel-alert info"><span class="intel-alert-ic">ℹ️</span>
+    <span>Market data sourced from: ${(mk.sources || []).join(", ") || "unavailable"}. ${mk.fetchedAt ? `Last updated: ${intelRelTime(mk.fetchedAt)}` : ""}</span>
+  </div>`;
+
+  // Crypto
+  if (mk.crypto?.length > 0) {
+    html += `<div class="intel-market-block" style="margin-bottom:12px">
+      <div class="intel-market-block-title">Cryptocurrency (CoinGecko)</div>
+      ${mk.crypto
+        .map((c) => {
+          const chg = c.change24h;
+          const up = chg == null ? null : chg >= 0;
+          return `<div class="intel-market-row">
+          <span class="intel-market-symbol">${esc(c.symbol)}</span>
+          <span class="intel-market-name">${esc(c.name)}</span>
+          <span class="intel-market-price">$${c.priceUsd ? c.priceUsd.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—"}</span>
+          <span class="intel-market-chg ${up === null ? "na" : up ? "up" : "dn"}">${chg != null ? (chg >= 0 ? "+" : "") + chg.toFixed(2) + "%" : "—"}</span>
+          <span class="intel-market-status live">live</span>
+        </div>`;
+        })
+        .join("")}
+    </div>`;
+  }
+
+  // FX
+  if (mk.fx?.length > 0) {
+    html += `<div class="intel-market-block" style="margin-bottom:12px">
+      <div class="intel-market-block-title">Exchange Rates (ExchangeRate-API)</div>
+      ${mk.fx
+        .map(
+          (f) => `<div class="intel-market-row">
+        <span class="intel-market-symbol">${esc(f.pair)}</span>
+        <span class="intel-market-name"></span>
+        <span class="intel-market-price">${f.rate.toFixed(4)}</span>
+        <span class="intel-market-chg na">—</span>
+        <span class="intel-market-status live">live</span>
+      </div>`,
+        )
+        .join("")}
+    </div>`;
+  }
+
+  // Indices
+  if (mk.indices?.length > 0) {
+    html += `<div class="intel-market-block" style="margin-bottom:12px">
+      <div class="intel-market-block-title">Indices (Stooq — previous close)</div>
+      ${mk.indices
+        .map((i) => {
+          const up = i.change == null ? null : i.change >= 0;
+          return `<div class="intel-market-row">
+          <span class="intel-market-symbol">${esc(i.symbol)}</span>
+          <span class="intel-market-name">${esc(i.name)}</span>
+          <span class="intel-market-price">${i.close.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+          <span class="intel-market-chg ${up === null ? "na" : up ? "up" : "dn"}">${i.change != null ? (i.change >= 0 ? "+" : "") + i.change.toFixed(2) + "%" : "—"}</span>
+          <span class="intel-market-status delayed">delayed</span>
+        </div>`;
+        })
+        .join("")}
+    </div>`;
+  }
+
+  // ETFs
+  if (mk.etfs?.length > 0) {
+    const liveEtfs = mk.etfs.filter((e) => e.status !== "unavailable");
+    const naEtfs = mk.etfs.filter((e) => e.status === "unavailable");
+    if (liveEtfs.length > 0) {
+      html += `<div class="intel-market-block" style="margin-bottom:12px">
+        <div class="intel-market-block-title">ETF Watchlist (Yahoo Finance)</div>
+        ${liveEtfs
+          .map((e) => {
+            const up = e.change == null ? null : e.change >= 0;
+            return `<div class="intel-market-row">
+            <span class="intel-market-symbol">${esc(e.symbol)}</span>
+            <span class="intel-market-name"></span>
+            <span class="intel-market-price">${e.close ? e.close.toFixed(2) + " " + (e.currency || "") : "—"}</span>
+            <span class="intel-market-chg ${up === null ? "na" : up ? "up" : "dn"}">${e.change != null ? (e.change >= 0 ? "+" : "") + e.change.toFixed(2) + "%" : "—"}</span>
+            <span class="intel-market-status ${e.status}">${e.status}</span>
+          </div>`;
+          })
+          .join("")}
+      </div>`;
+    }
+    if (naEtfs.length > 0) {
+      html += `<div class="intel-alert warning"><span class="intel-alert-ic">⚠️</span>
+        <span>Yahoo Finance unavailable for: ${naEtfs.map((e) => e.symbol).join(", ")}. This is a known intermittent issue. Stooq indices are always available as an alternative.</span>
+      </div>`;
+    }
+  }
+
+  if (!mk.crypto?.length && !mk.fx?.length && !mk.indices?.length) {
+    html += `<div class="intel-empty"><span class="intel-empty-ic">📊</span>Market data temporarily unavailable.<br><small>All free-tier data sources unreachable. Try refreshing.</small></div>`;
+  }
+
+  sec.innerHTML = html;
+}
+
+async function renderIntelImmigration(sec) {
+  const data = await apiFetch("/api/intel/immigration");
+
+  let html = `<div class="intel-country-header">
+    <span class="intel-country-flag">🛂</span>
+    <div>
+      <div class="intel-country-name">IND & Immigration</div>
+      <div class="intel-country-desc">Official sources only · No speculation · Always verify at ind.nl</div>
+    </div>
+  </div>`;
+
+  html += `<div class="intel-alert warning"><span class="intel-alert-ic">⚠️</span>
+    <span><strong>Important:</strong> Immigration status and policy can change. Always verify current information directly at <a href="https://ind.nl/en" target="_blank" rel="noopener" style="color:var(--acc)">ind.nl</a> or through the official EU Commission. NEXORA never provides official legal advice.</span>
+  </div>`;
+
+  // Official sources
+  const official = data.official_sources || [];
+  if (official.length > 0) {
+    html += `<div class="intel-card">
+      <div class="intel-card-head"><span class="intel-card-title">🏛️ Official Sources</span></div>
+      <div class="intel-card-body">
+        ${official
+          .map(
+            ({ name, url }) => `
+          <div class="intel-official-link">
+            <div>
+              <div class="intel-official-name">${esc(name)}</div>
+            </div>
+            <a href="${esc(url)}" target="_blank" rel="noopener" class="intel-article-btn">Open →</a>
+          </div>`,
+          )
+          .join("")}
+      </div>
+    </div>`;
+  }
+
+  // Filtered news
+  const articles = data.articles || [];
+  if (articles.length > 0) {
+    html += `<div class="intel-card">
+      <div class="intel-card-head">
+        <span class="intel-card-title">📰 Immigration News</span>
+        <span class="intel-ts">${intelRelTime(data.fetchedAt)}</span>
+      </div>
+      <div class="intel-card-body">${articles.map((a) => intelArticleHTML(a, "immigration")).join("")}</div>
+    </div>`;
+  } else {
+    html += `<div class="intel-empty"><span class="intel-empty-ic">📡</span>No immigration-specific articles right now.<br><small>Check official sources directly.</small></div>`;
+  }
+
+  sec.innerHTML = html;
+}
+
+async function renderIntelResearch(sec) {
+  sec.innerHTML = `<div class="intel-ai-bar">
+    <div class="intel-ai-label">🔬 NEXORA Intelligence Analyst</div>
+    <div class="intel-ai-chips" id="intelResearchChips">
+      <span class="intel-ai-chip" onclick="intelChipQuery(this)">What's happening in Algeria?</span>
+      <span class="intel-ai-chip" onclick="intelChipQuery(this)">Ukraine war situation today</span>
+      <span class="intel-ai-chip" onclick="intelChipQuery(this)">Netherlands immigration policy updates</span>
+      <span class="intel-ai-chip" onclick="intelChipQuery(this)">Top AI developments this week</span>
+      <span class="intel-ai-chip" onclick="intelChipQuery(this)">European market outlook</span>
+      <span class="intel-ai-chip" onclick="intelChipQuery(this)">Bitcoin price analysis</span>
+    </div>
+    <div class="intel-ai-row">
+      <input id="intelResearchInput" class="intel-ai-input" type="text" placeholder="Ask NEXORA about world events, markets, geopolitics…" />
+      <button id="intelResearchSend" class="intel-ai-send" onclick="intelStreamResearch()">➤</button>
+    </div>
+    <div id="intelResearchResponse" class="intel-ai-response" style="display:none"></div>
+  </div>
+  <div class="intel-card">
+    <div class="intel-card-head"><span class="intel-card-title">ℹ️ About NEXORA Intelligence Analyst</span></div>
+    <div class="intel-card-body" style="padding:12px 16px;font-size:12.5px;color:var(--txt2);line-height:1.6">
+      <p>NEXORA Intelligence Analyst uses AI to synthesize global information. It draws on its training knowledge and your context.</p>
+      <p style="margin-top:8px"><strong>Accuracy notice:</strong> AI analysis may not reflect the latest real-time events. Always verify critical information through official sources. NEXORA never fabricates sources or presents speculation as confirmed information.</p>
+    </div>
+  </div>`;
+
+  const input = el("intelResearchInput");
+  if (input) {
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") intelStreamResearch();
+    });
+  }
+}
+
+function intelChipQuery(el) {
+  const input = document.getElementById("intelResearchInput");
+  if (input) {
+    input.value = el.textContent;
+    intelStreamResearch();
+  }
+}
+
+async function intelStreamResearch() {
+  const input = el("intelResearchInput");
+  const btn = el("intelResearchSend");
+  const responseDiv = el("intelResearchResponse");
+  if (!input || !btn || !responseDiv) return;
+
+  const q = input.value.trim();
+  if (!q) return;
+
+  btn.disabled = true;
+  responseDiv.style.display = "block";
+  responseDiv.innerHTML = `<span style="color:var(--txt3)">⟳ Analyzing…</span>`;
+
+  const systemPrompt = `You are NEXORA Intelligence Analyst, a world-class geopolitical and market intelligence analyst. You provide concise, accurate, balanced analysis of world events, markets, and geopolitics. You draw on verified information and clearly distinguish between confirmed facts and analysis. You never fabricate news or present speculation as confirmed. You are helpful to a user based in the Netherlands who has connections to Algeria and follows Ukraine closely. Keep responses focused and under 300 words unless asked for more detail.`;
+
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: q }],
+        systemPrompt,
+        stream: true,
+      }),
+    });
+
+    if (!res.body) throw new Error("No response body");
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let full = "";
+    responseDiv.innerHTML = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value);
+      const lines = chunk.split("\n");
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          const raw = line.slice(6).trim();
+          if (raw === "[DONE]") continue;
+          try {
+            const parsed = JSON.parse(raw);
+            const delta = parsed.choices?.[0]?.delta?.content || parsed.delta?.text || "";
+            if (delta) {
+              full += delta;
+              responseDiv.innerHTML = full.replace(/\n/g, "<br>");
+            }
+          } catch (_) {}
+        }
+      }
+    }
+    if (!full)
+      responseDiv.innerHTML = `<span style="color:var(--txt3)">No response received.</span>`;
+  } catch (err) {
+    responseDiv.innerHTML = `<span style="color:var(--dan)">⚠️ Error: ${esc(err.message)}</span>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function renderIntelWatchlists(sec) {
+  let watchlists = [];
+  try {
+    watchlists = await apiFetch("/api/intel/watchlists");
+  } catch (_) {}
+
+  let html = `<div class="intel-card" style="margin-bottom:14px">
+    <div class="intel-card-head"><span class="intel-card-title">➕ Add Watchlist</span></div>
+    <div class="intel-card-body" style="padding:12px 16px">
+      <form onsubmit="intelAddWatchlist(event)" style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="intelWlName" class="fin-input" type="text" placeholder="Name (e.g. Algeria Energy)" required style="flex:1;min-width:140px" />
+        <select id="intelWlCat" class="fin-select">
+          <option value="world">World</option>
+          <option value="algeria">Algeria</option>
+          <option value="ukraine">Ukraine</option>
+          <option value="nl">Netherlands</option>
+          <option value="tech">Tech</option>
+          <option value="business">Business</option>
+        </select>
+        <input id="intelWlKw" class="fin-input" type="text" placeholder="Keywords (comma-separated)" style="flex:2;min-width:140px" />
+        <button class="fin-btn fin-btn-primary" type="submit">Add</button>
+      </form>
+    </div>
+  </div>`;
+
+  if (watchlists.length > 0) {
+    html += `<div class="intel-card">
+      <div class="intel-card-head"><span class="intel-card-title">📡 My Watchlists (${watchlists.length})</span></div>
+      <div class="intel-card-body">
+        ${watchlists
+          .map(
+            (w) => `<div class="intel-watchlist">
+          <div class="intel-watchlist-ic">${esc(w.icon || "📡")}</div>
+          <div>
+            <div class="intel-watchlist-name">${esc(w.name)}</div>
+            <div class="intel-watchlist-cat">${esc(w.category || "")} ${w.keywords ? "· " + esc(w.keywords) : ""}</div>
+          </div>
+          <button class="intel-watchlist-del" onclick="intelDeleteWatchlist(${w.id})">🗑</button>
+        </div>`,
+          )
+          .join("")}
+      </div>
+    </div>`;
+  } else {
+    html += `<div class="intel-empty"><span class="intel-empty-ic">📡</span>No watchlists yet.<br><small>Add one above to track topics.</small></div>`;
+  }
+
+  sec.innerHTML = html;
+}
+
+async function intelAddWatchlist(e) {
+  e.preventDefault();
+  const name = el("intelWlName")?.value.trim();
+  const cat = el("intelWlCat")?.value;
+  const kw = el("intelWlKw")?.value.trim();
+  if (!name) return;
+  try {
+    await apiFetch("/api/intel/watchlists", {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        category: cat,
+        keywords: kw,
+        icon: INTEL_CAT_ICONS[cat] || "📡",
+      }),
+    });
+    renderIntelTab("watchlists");
+  } catch (err) {
+    showToast("Failed: " + err.message, "error");
+  }
+}
+
+async function renderIntelSaved(sec) {
+  let saved = [];
+  try {
+    saved = await apiFetch("/api/intel/saved");
+  } catch (_) {}
+
+  if (saved.length === 0) {
+    sec.innerHTML = `<div class="intel-empty"><span class="intel-empty-ic">🔖</span>No saved articles.<br><small>Click "🔖 Save" on any article to save it here.</small></div>`;
+    return;
+  }
+
+  sec.innerHTML = `<div class="intel-card">
+    <div class="intel-card-head"><span class="intel-card-title">🔖 Saved Intelligence (${saved.length})</span></div>
+    <div class="intel-card-body">
+      ${saved
+        .map(
+          (a) => `<div class="intel-saved-item">
+        <div>
+          <div class="intel-saved-title"><a href="${esc(a.url || "#")}" target="_blank" rel="noopener">${esc(a.title || "Untitled")}</a></div>
+          <div class="intel-saved-meta">${esc(a.source || "")} · ${intelRelTime(a.saved_at)} · ${esc(a.category || "")}</div>
+        </div>
+        <button class="intel-watchlist-del" onclick="intelDeleteSaved(${a.id})">🗑</button>
+      </div>`,
+        )
+        .join("")}
+    </div>
+  </div>`;
+}
+
+function showToast(msg, type = "info") {
+  // Reuse existing toast or create a simple one
+  const t = document.createElement("div");
+  t.style.cssText = `position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+    background:var(--card);border:1px solid var(--cb);border-radius:var(--r);
+    padding:10px 18px;font-size:13px;font-weight:600;color:var(--txt);
+    box-shadow:0 4px 20px rgba(0,0,0,.18);z-index:9999;animation:fadeIn .2s;`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
 async function renderIntel() {
-  try {
-    const data = await apiFetch("/api/widgets/finance?symbols=BTC-USD,VWRL.AS,IWDA.AS,EUNL.DE,VTI");
-    const badge = data.demo
-      ? '<span class="badge b-demo">demo</span>'
-      : '<span class="badge b-live">live</span>';
-    const rows = (data.quotes || [])
-      .map((q) => {
-        const pct = Number(q.changePercent) || 0;
-        return `<div class="pf-row">
-        <span class="pf-symbol">${esc(q.symbol)}</span>
-        <span class="pf-price">${fmtPrice(q.price, q.currency)}</span>
-        <span class="pf-pct ${pct >= 0 ? "pf-up" : "pf-down"}">${fmtPct(pct)}</span>
-      </div>`;
-      })
-      .join("");
-    el("intelFinance").innerHTML = `
-      <div class="card">
-        <div class="card-head"><span class="card-title">Marchés</span>${badge}</div>
-        ${rows}
-        ${data.note ? `<div class="loading-txt" style="margin-top:8px">${esc(data.note)}</div>` : ""}
-      </div>`;
-  } catch (_) {
-    el("intelFinance").innerHTML =
-      `<div class="alert a-d"><span class="ai">⚠️</span><span>Finance inaccessible.</span></div>`;
-  }
+  const wrap = el("intelWrap");
+  if (!wrap) return;
 
-  try {
-    const data = await apiFetch("/api/widgets/reddit?sub=algeria");
-    const badge = data.demo
-      ? '<span class="badge b-demo">demo</span>'
-      : '<span class="badge b-live">live</span>';
-    const rows = (data.posts || [])
-      .map(
-        (p) =>
-          `<div class="list-row"><a href="${p.url}" target="_blank" rel="noopener">${esc(p.title.slice(0, 80))}</a><span>↑${p.score}</span></div>`,
-      )
-      .join("");
-    el("intelAlgeria").innerHTML = `
-      <div class="card"><div class="card-head"><span class="card-title">r/Algeria</span>${badge}</div>${rows}</div>`;
-  } catch (_) {
-    el("intelAlgeria").innerHTML =
-      `<div class="alert a-d"><span class="ai">⚠️</span><span>Reddit inaccessible.</span></div>`;
-  }
+  const tabsHTML = INTEL_TABS.map(
+    (t) =>
+      `<div class="intel-tab${t.id === "overview" ? " active" : ""}" data-tab="${t.id}" onclick="showIntelTab('${t.id}')">${t.icon} ${t.label}</div>`,
+  ).join("");
 
-  try {
-    const data = await apiFetch("/api/widgets/reddit?sub=ukraine");
-    const badge = data.demo
-      ? '<span class="badge b-demo">demo</span>'
-      : '<span class="badge b-live">live</span>';
-    const rows = (data.posts || [])
-      .map(
-        (p) =>
-          `<div class="list-row"><a href="${p.url}" target="_blank" rel="noopener">${esc(p.title.slice(0, 80))}</a><span>↑${p.score}</span></div>`,
-      )
-      .join("");
-    el("intelUkraine").innerHTML = `
-      <div class="card"><div class="card-head"><span class="card-title">r/ukraine</span>${badge}</div>${rows}</div>`;
-  } catch (_) {
-    el("intelUkraine").innerHTML =
-      `<div class="alert a-d"><span class="ai">⚠️</span><span>Reddit inaccessible.</span></div>`;
-  }
+  const sectionsHTML = INTEL_TABS.map(
+    (t) =>
+      `<div class="intel-section${t.id === "overview" ? " active" : ""}" id="intel-sec-${t.id}">
+      <div class="intel-loading">⟳ Loading…</div>
+    </div>`,
+  ).join("");
+
+  wrap.innerHTML = `<div class="intel-wrap">
+    <div class="intel-topbar">
+      <div>
+        <div class="intel-title">🧠 Global Intelligence</div>
+        <div class="intel-subtitle">Real news · Official sources · AI analysis</div>
+      </div>
+      <div class="intel-topbar-right">
+        <span class="intel-ts" id="intelTs"></span>
+        <button class="intel-refresh" id="intelRefreshBtn" onclick="renderIntelTab(window._intelActiveTab||'overview')">↺ Refresh</button>
+      </div>
+    </div>
+    <div class="intel-tabs">${tabsHTML}</div>
+    <div class="intel-content">${sectionsHTML}</div>
+  </div>`;
+
+  window._intelActiveTab = "overview";
+  renderIntelTab("overview");
 }
 
 // ══ FINANCE & INVESTMENTS ════════════════════════════════════════════════
