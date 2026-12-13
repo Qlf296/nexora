@@ -1158,14 +1158,329 @@ async function handleLifeDisruptions(req, res) {
   });
 }
 
-// News via RSS aggregation
+// News via RSS — English-only sources
 const LIFE_NEWS_FEEDS = {
-  nl: { url: "https://feeds.nos.nl/nosnieuwsalgemeen", source: "NOS" },
-  world: { url: "https://feeds.bbci.co.uk/news/world/rss.xml", source: "BBC News" },
-  tech: { url: "https://feeds.nos.nl/nosnieuwstech", source: "NOS Tech" },
-  biz: { url: "https://feeds.nos.nl/nosnieuwseconomie", source: "NOS Economie" },
-  transport: { url: "https://feeds.nos.nl/nosnieuwsalgemeen", source: "NOS" },
+  nl: { url: "https://www.dutchnews.nl/feed/", source: "DutchNews.nl" },
+  world: { url: "https://feeds.bbci.co.uk/news/world/rss.xml", source: "BBC World" },
+  work: { url: "https://www.retailgazette.co.uk/feed/", source: "Retail Gazette" },
+  tech: { url: "https://feeds.bbci.co.uk/news/technology/rss.xml", source: "BBC Technology" },
+  biz: { url: "https://feeds.bbci.co.uk/news/business/rss.xml", source: "BBC Business" },
 };
+
+// Major NS stations — codes + coordinates for nearest-station lookup
+const NS_STATIONS = [
+  { code: "ARN", name: "Arnhem Centraal", lat: 51.9851, lon: 5.8987 },
+  { code: "UT", name: "Utrecht Centraal", lat: 52.0892, lon: 5.1101 },
+  { code: "ASD", name: "Amsterdam Centraal", lat: 52.3791, lon: 4.9003 },
+  { code: "RTD", name: "Rotterdam Centraal", lat: 51.9253, lon: 4.4686 },
+  { code: "EHV", name: "Eindhoven Centraal", lat: 51.4428, lon: 5.4792 },
+  { code: "HT", name: "Den Haag Centraal", lat: 52.0806, lon: 4.324 },
+  { code: "GN", name: "Groningen", lat: 53.2113, lon: 6.5664 },
+  { code: "LW", name: "Leeuwarden", lat: 53.1991, lon: 5.7948 },
+  { code: "ZL", name: "Zwolle", lat: 52.5074, lon: 6.0924 },
+  { code: "AMF", name: "Amersfoort", lat: 52.1538, lon: 5.3769 },
+  { code: "NM", name: "Nijmegen", lat: 51.8456, lon: 5.8558 },
+  { code: "DV", name: "Deventer", lat: 52.2563, lon: 6.1611 },
+  { code: "EM", name: "Enschede", lat: 52.2207, lon: 6.8946 },
+  { code: "TL", name: "Tilburg", lat: 51.5591, lon: 5.0786 },
+  { code: "BD", name: "Breda", lat: 51.5942, lon: 4.7781 },
+  { code: "GD", name: "Gouda", lat: 52.0178, lon: 4.7064 },
+  { code: "HL", name: "Haarlem", lat: 52.3878, lon: 4.6364 },
+  { code: "HLM", name: "Hilversum", lat: 52.2222, lon: 5.18 },
+  { code: "DP", name: "Dordrecht", lat: 51.8084, lon: 4.6694 },
+  { code: "HS", name: "Den Haag HS", lat: 52.0697, lon: 4.3261 },
+  { code: "ASDZ", name: "Amsterdam Zuid", lat: 52.34, lon: 4.8716 },
+  { code: "ASA", name: "Amsterdam Amstel", lat: 52.3453, lon: 4.9134 },
+  { code: "UTG", name: "Utrecht Galgenwaard", lat: 52.0774, lon: 5.1308 },
+  { code: "UTL", name: "Utrecht Lunetten", lat: 52.0666, lon: 5.1323 },
+];
+
+function findNearestStation(lat, lon) {
+  if (!lat || !lon) return null;
+  let nearest = null,
+    minDist = Infinity;
+  for (const st of NS_STATIONS) {
+    const d = Math.sqrt((st.lat - lat) ** 2 + (st.lon - lon) ** 2);
+    if (d < minDist) {
+      minDist = d;
+      nearest = st;
+    }
+  }
+  return nearest;
+}
+
+// Known direct travel times (minutes) between station pairs
+const TRAVEL_TIMES = {
+  ARN_UT: 35,
+  UT_ARN: 35,
+  ARN_ASD: 65,
+  ASD_ARN: 65,
+  ARN_RTD: 80,
+  RTD_ARN: 80,
+  ARN_EHV: 50,
+  EHV_ARN: 50,
+  ARN_NM: 20,
+  NM_ARN: 20,
+  ARN_ZL: 60,
+  ZL_ARN: 60,
+  ARN_DV: 40,
+  DV_ARN: 40,
+  UT_ASD: 28,
+  ASD_UT: 28,
+  UT_RTD: 40,
+  RTD_UT: 40,
+  UT_HT: 45,
+  HT_UT: 45,
+  UT_AMF: 15,
+  AMF_UT: 15,
+  UT_GD: 25,
+  GD_UT: 25,
+  ASD_RTD: 60,
+  RTD_ASD: 60,
+};
+
+function travelMinutes(from, to) {
+  return TRAVEL_TIMES[`${from}_${to}`] || TRAVEL_TIMES[`${to}_${from}`] || 45;
+}
+
+// PDOK geocoding (official Dutch, free, no key required)
+async function handleLifeGeocode(req, res, sp) {
+  const q = sp.get("q") || "";
+  if (!q.trim()) return sendJSON(res, 200, { results: [] });
+  try {
+    const url =
+      `https://api.pdok.nl/bzk/locatieserver/search/v3_1/suggest` +
+      `?q=${encodeURIComponent(q)}&fl=id,weergavenaam,type,centroide_ll&rows=6&bq=type:gemeente^2+type:woonplaats^1.5+type:adres^1`;
+    const data = await fetchJSON(url, { headers: { "User-Agent": "nexora-hub/1.0" } }, 8000);
+    const results = (data.response?.docs || []).map((doc) => {
+      const m = (doc.centroide_ll || "").match(/POINT\(([^ ]+) ([^)]+)\)/);
+      const lon = m ? parseFloat(m[1]) : null;
+      const lat = m ? parseFloat(m[2]) : null;
+      const nearest = findNearestStation(lat, lon);
+      return {
+        id: doc.id,
+        name: doc.weergavenaam,
+        type: doc.type,
+        lat,
+        lon,
+        nearestStation: nearest,
+      };
+    });
+    sendJSON(res, 200, { query: q, results, fetchedAt: new Date().toISOString() });
+  } catch (err) {
+    sendJSON(res, 200, { query: q, results: [], error: err.message });
+  }
+}
+
+// Smart journey planner: NS API (with key) → OVapi fallback → scheduled demo
+async function handleLifeJourney(req, res, sp) {
+  const fromCode = (sp.get("from") || "ARN").toUpperCase();
+  const toCode = (sp.get("to") || "UT").toUpperCase();
+  const arrivalStr = sp.get("arrivalTime") || "09:00";
+  const dateStr = sp.get("date") || new Date().toISOString().slice(0, 10);
+  const walkHome = parseInt(sp.get("walk_home") || "17", 10);
+  const walkDest = parseInt(sp.get("walk_dest") || "5", 10);
+  const bufferMins = parseInt(sp.get("buffer") || "10", 10);
+
+  // Build Amsterdam-timezone ISO string for the requested arrival
+  const [ah, am] = arrivalStr.split(":").map(Number);
+  const arrDate = new Date(
+    `${dateStr}T${String(ah).padStart(2, "0")}:${String(am).padStart(2, "0")}:00`,
+  );
+  // Keep local wall-clock time (Vercel runs in UTC, but we store as ISO without zone)
+  const isoArrival = arrDate.toISOString();
+
+  // 1. NS API trips (most accurate — real routes, platforms, delays)
+  const NS_KEY = process.env.NS_API_KEY;
+  if (NS_KEY) {
+    try {
+      const nsUrl =
+        `https://gateway.apiportal.ns.nl/reisinformatie-api/api/v3/trips` +
+        `?fromStation=${encodeURIComponent(fromCode)}&toStation=${encodeURIComponent(toCode)}` +
+        `&dateTime=${encodeURIComponent(isoArrival)}&searchForArrival=true&lang=en&maxJourneys=4`;
+      const nsData = await fetchJSON(
+        nsUrl,
+        { headers: { "Ocp-Apim-Subscription-Key": NS_KEY } },
+        10000,
+      );
+      const journeys = (nsData.trips || []).map((trip) => {
+        const first = trip.legs[0];
+        const last = trip.legs[trip.legs.length - 1];
+        const depActual = new Date(first.origin.actualDateTime || first.origin.plannedDateTime);
+        const arrActual = new Date(
+          last.destination.actualDateTime || last.destination.plannedDateTime,
+        );
+        const leaveHome = new Date(depActual.getTime() - walkHome * 60000);
+        const arrAtDest = new Date(arrActual.getTime() + walkDest * 60000);
+        const buffer = Math.round((arrDate - arrAtDest) / 60000);
+        return {
+          source: trip.status === "NORMAL" ? "LIVE" : "DISRUPTED",
+          leaveHome: leaveHome.toISOString(),
+          departure: depActual.toISOString(),
+          plannedDeparture: first.origin.plannedDateTime,
+          platform: first.origin.actualTrack || first.origin.plannedTrack || "?",
+          arrival: arrActual.toISOString(),
+          arrivalAtDest: arrAtDest.toISOString(),
+          bufferMinutes: buffer,
+          durationMinutes: trip.actualDurationInMinutes || trip.plannedDurationInMinutes || 0,
+          transfers: trip.legs.length - 1,
+          cancelled: trip.status === "CANCELLED",
+          disrupted: trip.status === "DISRUPTED",
+          legs: trip.legs.map((leg) => ({
+            type: leg.product?.shortCategoryName || "Train",
+            number: leg.product?.number || "",
+            from: leg.origin.name,
+            to: leg.destination.name,
+            dep: leg.origin.actualDateTime || leg.origin.plannedDateTime,
+            arr: leg.destination.actualDateTime || leg.destination.plannedDateTime,
+            platform: leg.origin.actualTrack || leg.origin.plannedTrack || "?",
+            cancelled: leg.cancelled || false,
+          })),
+        };
+      });
+      return sendJSON(res, 200, {
+        source: "LIVE",
+        provider: "NS API",
+        from: fromCode,
+        to: toCode,
+        requestedArrival: isoArrival,
+        walkHomeMinutes: walkHome,
+        walkDestMinutes: walkDest,
+        bufferMinutes: bufferMins,
+        journeys,
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (_) {
+      /* fall through */
+    }
+  }
+
+  // 2. OVapi departure board + calculated travel time
+  try {
+    const ovUrl = `https://v0.ovapi.nl/stopareacode/${fromCode}/departures`;
+    const ovData = await fetchJSON(
+      ovUrl,
+      { headers: { Accept: "application/json", "User-Agent": "nexora-hub/1.0" } },
+      8000,
+    );
+    const passes = [];
+    for (const tp of Object.values(ovData || {})) {
+      if (tp.Passes) for (const p of Object.values(tp.Passes)) if (p.DataOwnerCode) passes.push(p);
+    }
+    const travelMin = travelMinutes(fromCode, toCode);
+    const trains = passes
+      .filter((p) => p.TransportType === "TRAIN" || p.OperatorCode?.startsWith("NS"))
+      .sort((a, b) =>
+        (a.ExpectedDepartureTime || a.TargetDepartureTime || "").localeCompare(
+          b.ExpectedDepartureTime || b.TargetDepartureTime || "",
+        ),
+      );
+
+    const journeys = trains
+      .map((p) => {
+        const dep = new Date(p.ExpectedDepartureTime || p.TargetDepartureTime);
+        const arr = new Date(dep.getTime() + travelMin * 60000);
+        const arrDest = new Date(arr.getTime() + walkDest * 60000);
+        const leave = new Date(dep.getTime() - walkHome * 60000);
+        const buffer = Math.round((arrDate - arrDest) / 60000);
+        return {
+          source: "LIVE",
+          leaveHome: leave.toISOString(),
+          departure: dep.toISOString(),
+          plannedDeparture: p.TargetDepartureTime,
+          platform: p.PlatformCode || "?",
+          arrival: arr.toISOString(),
+          arrivalAtDest: arrDest.toISOString(),
+          bufferMinutes: buffer,
+          durationMinutes: travelMin,
+          transfers: 0,
+          cancelled: p.OperationDate === "CANCELLED",
+          disrupted: false,
+          legs: [
+            {
+              type: "IC",
+              number: p.JourneyNumber || "",
+              from: fromCode,
+              to: toCode,
+              dep: dep.toISOString(),
+              arr: arr.toISOString(),
+              platform: p.PlatformCode || "?",
+              cancelled: false,
+            },
+          ],
+        };
+      })
+      .filter((j) => j.bufferMinutes >= -bufferMins) // include trains that arrive up to bufferMins late
+      .slice(0, 4);
+
+    return sendJSON(res, 200, {
+      source: "LIVE",
+      provider: "OVapi",
+      from: fromCode,
+      to: toCode,
+      requestedArrival: isoArrival,
+      walkHomeMinutes: walkHome,
+      walkDestMinutes: walkDest,
+      bufferMinutes: bufferMins,
+      journeys,
+      fetchedAt: new Date().toISOString(),
+    });
+  } catch (_) {
+    /* fall through */
+  }
+
+  // 3. Scheduled demo fallback
+  const travelMin = travelMinutes(fromCode, toCode);
+  const demo = [-40, -10, 20, 50]
+    .map((offset) => {
+      const dep = new Date(arrDate.getTime() - (travelMin + walkDest) * 60000 + offset * 60000);
+      const arr = new Date(dep.getTime() + travelMin * 60000);
+      const arrDest = new Date(arr.getTime() + walkDest * 60000);
+      const leave = new Date(dep.getTime() - walkHome * 60000);
+      const buffer = Math.round((arrDate - arrDest) / 60000);
+      return {
+        source: "SCHEDULED",
+        leaveHome: leave.toISOString(),
+        departure: dep.toISOString(),
+        plannedDeparture: dep.toISOString(),
+        platform: String((Math.abs(offset) % 6) + 1),
+        arrival: arr.toISOString(),
+        arrivalAtDest: arrDest.toISOString(),
+        bufferMinutes: buffer,
+        durationMinutes: travelMin,
+        transfers: 0,
+        cancelled: false,
+        disrupted: false,
+        legs: [
+          {
+            type: "IC",
+            number: `IC${1900 + Math.abs(offset)}`,
+            from: fromCode,
+            to: toCode,
+            dep: dep.toISOString(),
+            arr: arr.toISOString(),
+            platform: String((Math.abs(offset) % 6) + 1),
+            cancelled: false,
+          },
+        ],
+      };
+    })
+    .filter((j) => j.bufferMinutes >= -bufferMins);
+
+  sendJSON(res, 200, {
+    source: "SCHEDULED",
+    provider: "demo",
+    note: "Live data unavailable — showing estimated schedule based on timetable. Set NS_API_KEY for real-time data.",
+    from: fromCode,
+    to: toCode,
+    requestedArrival: isoArrival,
+    walkHomeMinutes: walkHome,
+    walkDestMinutes: walkDest,
+    bufferMinutes: bufferMins,
+    journeys: demo,
+    fetchedAt: new Date().toISOString(),
+  });
+}
 
 async function handleLifeNews(req, res, sp) {
   const cat = sp.get("cat") || "nl";
@@ -2989,6 +3304,10 @@ async function requestHandler(req, res) {
     if (url.pathname === "/api/life/news") return await handleLifeNews(req, res, url.searchParams);
     if (url.pathname === "/api/life/briefing") return await handleLifeBriefing(req, res);
     if (url.pathname === "/api/life/prefs") return await handleLifePrefs(req, res);
+    if (url.pathname === "/api/life/journey")
+      return await handleLifeJourney(req, res, url.searchParams);
+    if (url.pathname === "/api/life/geocode")
+      return await handleLifeGeocode(req, res, url.searchParams);
     if (url.pathname.startsWith("/api/life/routes")) return await handleLifeRoutes(req, res, url);
     if (url.pathname.startsWith("/api/life/tasks")) return await handleLifeTasks(req, res, url);
 

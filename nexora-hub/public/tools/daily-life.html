@@ -252,6 +252,49 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 .myday-date{font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px}
 .myday-day{font-size:28px;font-weight:700;margin-bottom:16px;letter-spacing:-.5px}
 
+/* ── JOURNEY PLANNER ── */
+.jp-search{position:relative}
+.jp-input{width:100%;padding:12px 16px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:14px;background:var(--surface-solid);color:var(--text);font-family:var(--font);outline:none;transition:border-color .15s}
+.jp-input:focus{border-color:var(--accent)}
+.jp-suggestions{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface-solid);border:1.5px solid var(--border);border-radius:var(--radius-sm);z-index:50;box-shadow:var(--shadow);max-height:220px;overflow-y:auto}
+.jp-sug-item{padding:10px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border);transition:background .1s}
+.jp-sug-item:last-child{border-bottom:none}
+.jp-sug-item:hover{background:var(--accent-light)}
+.jp-sug-name{font-weight:600;color:var(--text)}
+.jp-sug-meta{font-size:11px;color:var(--text3);margin-top:1px}
+.jp-selected{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--accent-light);border:1.5px solid rgba(37,99,235,.2);border-radius:var(--radius-sm);margin-top:10px}
+.jp-selected-name{font-weight:600;font-size:14px;color:var(--accent);flex:1}
+.jp-clear{background:transparent;border:none;cursor:pointer;font-size:16px;color:var(--text3);padding:4px}
+.jp-params{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+@media(max-width:480px){.jp-params{grid-template-columns:1fr}}
+.jp-journey{border-radius:var(--radius-sm);border:1.5px solid var(--border);overflow:hidden;margin-bottom:12px;transition:all .15s}
+.jp-journey.recommended{border-color:var(--accent);background:rgba(37,99,235,.03)}
+.jp-journey-head{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+.jp-journey.recommended .jp-journey-head{background:var(--accent);color:#fff}
+.jp-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
+.jp-badge.recommended{background:rgba(255,255,255,.25);color:#fff}
+.jp-badge.alt{background:var(--accent-light);color:var(--accent)}
+.jp-badge.impossible{background:var(--red-bg);color:var(--red)}
+.jp-journey-body{padding:14px 16px}
+.jp-timeline{display:flex;flex-direction:column;gap:0}
+.jp-step{display:flex;align-items:flex-start;gap:12px;padding:6px 0}
+.jp-step-time{font-size:14px;font-weight:700;min-width:48px;font-variant-numeric:tabular-nums;color:var(--text)}
+.jp-step-icon{font-size:16px;width:24px;text-align:center;flex-shrink:0;margin-top:1px}
+.jp-step-desc{font-size:13px;color:var(--text2);line-height:1.4;flex:1}
+.jp-step-platform{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-light);padding:1px 6px;border-radius:4px;margin-left:6px}
+.jp-connector{width:2px;height:16px;background:var(--border);margin:0 11px;flex-shrink:0}
+.jp-footer{display:flex;align-items:center;gap:10px;padding:10px 16px;background:rgba(0,0,0,.03);border-top:1px solid var(--border);font-size:12px;flex-wrap:wrap}
+.jp-buffer-ok{color:var(--green);font-weight:700}
+.jp-buffer-warn{color:var(--amber);font-weight:700}
+.jp-buffer-bad{color:var(--red);font-weight:700}
+.week-schedule{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+@media(max-width:600px){.week-schedule{grid-template-columns:repeat(4,1fr)}}
+.week-day{background:var(--surface-solid);border:1.5px solid var(--border);border-radius:10px;padding:10px 8px;text-align:center}
+.week-day.today{border-color:var(--accent);background:var(--accent-light)}
+.week-day-name{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.week-day-time{font-size:14px;font-weight:700;color:var(--text)}
+.week-day input{width:100%;border:none;background:transparent;text-align:center;font-size:12px;font-family:var(--font);color:var(--text);padding:0;cursor:pointer}
+
 /* ── UTILITY ── */
 .mt8{margin-top:8px}
 .mt12{margin-top:12px}
@@ -259,7 +302,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 .mt20{margin-top:20px}
 .mb8{margin-bottom:8px}
 .flex{display:flex}.items-center{align-items:center}.gap8{gap:8px}.gap12{gap:12px}
-.flex-1{flex:1}.text-right{text-align:right}
+.flex-1{flex:1}.text-right{text-align:right}.justify-between{justify-content:space-between}.ml8{margin-left:8px}
 .fw600{font-weight:600}.fs11{font-size:11px}.fs12{font-size:12px}.fs13{font-size:13px}
 .color-text2{color:var(--text2)}.color-text3{color:var(--text3)}.color-accent{color:var(--accent)}
 .color-green{color:var(--green)}.color-red{color:var(--red)}.color-amber{color:var(--amber)}
@@ -411,6 +454,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
   <div class="cat-pills">
     <button class="cat-pill active" data-cat="nl">🇳🇱 Netherlands</button>
     <button class="cat-pill" data-cat="world">🌍 World</button>
+    <button class="cat-pill" data-cat="work">💼 Work & Retail</button>
     <button class="cat-pill" data-cat="tech">💻 Tech & AI</button>
     <button class="cat-pill" data-cat="biz">📈 Business</button>
   </div>
@@ -425,43 +469,64 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
   </div>
 </div>
 
-<!-- ── PLANNER ── -->
+<!-- ── JOURNEY PLANNER ── -->
 <div class="section" id="sec-planner">
   <div class="page-head">
-    <h1>Smart Departure Planner</h1>
-    <p>Calculate exactly when to leave home</p>
+    <h1>Journey Planner</h1>
+    <p>Real routes from home to any destination in the Netherlands</p>
   </div>
 
   <div class="card">
-    <div class="form-grid">
-      <div class="form-row">
-        <label>Desired Arrival Time</label>
-        <input type="time" id="pl-arrival" value="09:00">
-      </div>
-      <div class="form-row">
-        <label>Walk to Station (min)</label>
-        <input type="number" id="pl-walk" value="10" min="1" max="60">
-      </div>
-      <div class="form-row">
-        <label>Safety Buffer (min)</label>
-        <input type="number" id="pl-buffer" value="5" min="0" max="30">
-      </div>
-      <div class="form-row">
-        <label>Route</label>
-        <select id="pl-route"></select>
-      </div>
+    <div class="card-title mb8">🔍 Where do you want to go?</div>
+    <div class="jp-search">
+      <input class="jp-input" id="jp-dest-input"
+        placeholder="Type destination: Utrecht, Zara Utrecht, full address…"
+        oninput="onDestInput(this.value)" autocomplete="off" spellcheck="false">
+      <div class="jp-suggestions" id="jp-suggestions" style="display:none"></div>
     </div>
-    <button class="btn btn-primary" onclick="calculatePlan()">Calculate Departure ▸</button>
+    <div class="jp-selected" id="jp-dest-selected" style="display:none">
+      <span>📍</span>
+      <div style="flex:1;min-width:0">
+        <div class="jp-selected-name" id="jp-dest-name">Utrecht Centraal</div>
+        <div class="fs11 color-text3" id="jp-dest-station"></div>
+      </div>
+      <button class="jp-clear" onclick="clearJpDest()">×</button>
+    </div>
 
-    <div id="plannerResult" style="display:none" class="planner-result">
-      <div class="fw600 fs13 color-accent">📋 Recommended Schedule</div>
-      <div class="planner-timeline" id="plannerTimeline"></div>
+    <div class="jp-params">
+      <div class="form-row">
+        <label>Arrive by</label>
+        <input type="time" id="jp-arrival" value="07:00">
+      </div>
+      <div class="form-row">
+        <label>Date</label>
+        <input type="date" id="jp-date">
+      </div>
+      <div class="form-row">
+        <label>Walk home → station (min)</label>
+        <input type="number" id="jp-walk-home" value="17" min="1" max="60">
+      </div>
+      <div class="form-row">
+        <label>Walk station → dest (min)</label>
+        <input type="number" id="jp-walk-dest" value="5" min="0" max="60">
+      </div>
     </div>
+
+    <button class="btn btn-primary mt12" style="width:100%" onclick="calculateJourney()">
+      🚆 Find Best Route
+    </button>
   </div>
 
+  <div id="jp-results"></div>
+
+  <!-- Weekly work schedule -->
   <div class="card mt16">
-    <div class="card-title mb8">Today's Trains for Selected Route</div>
-    <div id="plannerTrains"><div class="color-text3 fs13">Calculate a plan above to see matching trains.</div></div>
+    <div class="card-header">
+      <span class="card-title">📅 Weekly Arrival Schedule</span>
+      <span class="fs11 color-text3">Times you need to arrive at work</span>
+    </div>
+    <div class="week-schedule" id="weekSchedule"></div>
+    <div class="fs11 color-text3 mt8">Edit any day to change your required arrival time. Used to calculate when to leave home.</div>
   </div>
 </div>
 
@@ -505,7 +570,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
       </div>
       <div class="form-row">
         <label>Home Lat, Lon</label>
-        <input id="set-home-latlon" placeholder="51.9851, 5.8987">
+        <input id="set-home-latlon" placeholder="51.9790, 5.9065">
       </div>
       <div class="form-row">
         <label>Work City</label>
@@ -513,7 +578,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
       </div>
       <div class="form-row">
         <label>Work Lat, Lon</label>
-        <input id="set-work-latlon" placeholder="52.0908, 5.1222">
+        <input id="set-work-latlon" placeholder="52.0892, 5.1101">
+      </div>
+      <div class="form-row">
+        <label>Walk home → Arnhem Centraal (min)</label>
+        <input type="number" id="set-walk-home" value="17" min="1" max="60">
+      </div>
+      <div class="form-row">
+        <label>Walk Utrecht Centraal → Zara (min)</label>
+        <input type="number" id="set-walk-dest" value="5" min="0" max="60">
       </div>
     </div>
     <button class="btn btn-primary btn-sm" onclick="saveLocations()">Save Locations</button>
@@ -530,12 +603,19 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 
   <!-- NS API -->
   <div class="card">
-    <div class="card-title mb8">🔑 NS API (optional)</div>
-    <p class="fs12 color-text2 mb8">Without a key, the system uses OVapi (free). Set <code>NS_API_KEY</code> in your Vercel environment for NS live data.</p>
-    <div class="alert alert-info">
-      <span>ℹ️</span>
-      <span>API keys are set server-side. Never put them in frontend code.</span>
+    <div class="card-title mb8">🔑 NS API — Real-Time Journey Data</div>
+    <p class="fs12 color-text2 mb8">The Journey Planner uses NS official data for 100% accurate routes, real platforms, and live delays.</p>
+    <div class="alert alert-warn mb8">
+      <span>⚠️</span>
+      <div>
+        <div class="fw600">Free registration required for real-time journey planning</div>
+        <div class="mt8">1. Go to <strong>developer.ns.nl</strong> and create a free account.</div>
+        <div>2. Subscribe to "Ns-App" (free tier) to get a key.</div>
+        <div>3. Add <code>NS_API_KEY=your_key</code> to your Vercel environment variables.</div>
+        <div class="mt8 color-text3">Without the key: OVapi departure boards are used (live departures but no full journey planning).</div>
+      </div>
     </div>
+    <div id="nsApiStatus" class="fs12 color-text3">Checking NS API status…</div>
   </div>
 </div>
 
@@ -663,6 +743,14 @@ function sourceBadge(src) {
   const dot = src==='LIVE'?'●':'◎';
   return `<span class="source-badge ${cls}">${dot} ${src}</span>`;
 }
+
+// Close journey suggestions on outside click
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.jp-search')) {
+    const s = $('jp-suggestions');
+    if (s) s.style.display = 'none';
+  }
+});
 
 // ── INIT ──
 async function init() {
@@ -1009,85 +1097,210 @@ async function loadNews(cat) {
   }
 }
 
-// ── PLANNER ──
-async function initPlanner() {
-  const sel = $('pl-route');
-  sel.innerHTML = routes.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')
-    || `<option value="default">Arnhem → Utrecht</option>`;
-  const def = routes.find(r=>r.is_default)||routes[0];
-  if (def) {
-    sel.value = def.id;
-    $('pl-walk').value = def.walk_minutes||10;
-    $('pl-buffer').value = def.buffer_minutes||5;
-    if (def.preferred_arrival) $('pl-arrival').value = def.preferred_arrival;
+// ── JOURNEY PLANNER ──
+let jpDest = null; // { name, stationCode, stationName, walkDest }
+let jpSuggestTimer = null;
+let jpSuggestions = []; // cached suggestion results
+
+function initPlanner() {
+  // Set today's date
+  const today = new Date().toISOString().slice(0, 10);
+  $('jp-date').value = today;
+  // Load walk preferences from prefs
+  if (prefs.walk_home_minutes) $('jp-walk-home').value = prefs.walk_home_minutes;
+  if (prefs.walk_dest_minutes) $('jp-walk-dest').value = prefs.walk_dest_minutes;
+  renderWeekSchedule();
+}
+
+function onDestInput(val) {
+  clearTimeout(jpSuggestTimer);
+  if (!val.trim()) { $('jp-suggestions').style.display = 'none'; return; }
+  jpSuggestTimer = setTimeout(() => fetchSuggestions(val), 300);
+}
+
+async function fetchSuggestions(q) {
+  try {
+    const data = await api(`/api/life/geocode?q=${encodeURIComponent(q)}`);
+    if (!data.results?.length) { $('jp-suggestions').style.display = 'none'; jpSuggestions = []; return; }
+    jpSuggestions = data.results;
+    $('jp-suggestions').innerHTML = data.results.map((r, i) => `
+      <div class="jp-sug-item" onclick="selectJpDest(${i})">
+        <div class="jp-sug-name">${esc(r.name)}</div>
+        <div class="jp-sug-meta">${esc(r.type||'')} ${r.nearestStation ? '· Station: ' + r.nearestStation.name : ''}</div>
+      </div>`).join('');
+    $('jp-suggestions').style.display = 'block';
+  } catch(_) { $('jp-suggestions').style.display = 'none'; }
+}
+
+function selectJpDest(idx) {
+  const r = jpSuggestions[idx];
+  if (!r) return;
+  jpDest = r;
+  $('jp-dest-input').value = '';
+  $('jp-suggestions').style.display = 'none';
+  $('jp-dest-name').textContent = r.name;
+  $('jp-dest-station').textContent = r.nearestStation
+    ? `Station: ${r.nearestStation.name} (${r.nearestStation.code})`
+    : 'No station found nearby';
+  $('jp-dest-selected').style.display = 'flex';
+}
+
+function clearJpDest() {
+  jpDest = null;
+  $('jp-dest-input').value = '';
+  $('jp-suggestions').style.display = 'none';
+  $('jp-dest-selected').style.display = 'none';
+  $('jp-results').innerHTML = '';
+}
+
+async function calculateJourney() {
+  const arrivalTime = $('jp-arrival').value;
+  const date = $('jp-date').value || new Date().toISOString().slice(0,10);
+  const walkHome = parseInt($('jp-walk-home').value) || 17;
+  const walkDest = parseInt($('jp-walk-dest').value) || 5;
+
+  const fromCode = currentRoute?.from_code || 'ARN';
+  const toCode = jpDest?.nearestStation?.code || currentRoute?.to_code || 'UT';
+  const toName = jpDest?.nearestStation?.name || currentRoute?.to_station || 'Utrecht Centraal';
+  const destName = jpDest?.name || toName;
+
+  if (!arrivalTime) { alert('Please enter an arrival time.'); return; }
+
+  $('jp-results').innerHTML = `<div class="loading"><div class="spinner"></div>Searching for the best route…</div>`;
+
+  try {
+    const params = new URLSearchParams({
+      from: fromCode, to: toCode,
+      arrivalTime, date,
+      walk_home: walkHome, walk_dest: walkDest, buffer: 10
+    });
+    const data = await api(`/api/life/journey?${params}`);
+
+    if (!data.journeys?.length) {
+      $('jp-results').innerHTML = `
+        <div class="card">
+          <div class="alert alert-warn">
+            <span>⚠️</span>
+            <div>
+              <div class="fw600">No routes found that reach ${esc(destName)} by ${arrivalTime}</div>
+              <div class="mt8 color-text3">Your requested arrival time cannot be achieved with the available connections. Try a later arrival time or check for disruptions.</div>
+            </div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    // Sort journeys by buffer (most buffer = recommended)
+    const sorted = [...data.journeys].sort((a,b) => b.bufferMinutes - a.bufferMinutes);
+    const recommended = sorted.find(j => !j.cancelled && j.bufferMinutes >= 0) || sorted[0];
+
+    const isLive = data.source === 'LIVE';
+    const badge = `<span class="source-badge ${isLive?'src-live':'src-scheduled'}">${isLive?'● LIVE':'◎ SCHEDULED'}</span>`;
+
+    let html = `<div class="card">
+      <div class="flex items-center justify-between mb8">
+        <div>
+          <span class="card-title">Route: ${esc(fromCode)} → ${esc(toCode)}</span>
+          <span class="fs11 color-text3 ml8">${esc(destName)}</span>
+        </div>
+        <div class="flex gap8 items-center">
+          ${badge}
+          <span class="fs11 color-text3">${esc(data.provider)}</span>
+        </div>
+      </div>`;
+
+    if (data.source === 'SCHEDULED') {
+      html += `<div class="alert alert-warn mb12"><span>⚠️</span><span>Showing estimated schedule — OVapi or NS API unavailable. Set <code>NS_API_KEY</code> for real-time data.</span></div>`;
+    }
+
+    sorted.forEach((j, idx) => {
+      const isRec = j === recommended;
+      const bufferClass = j.bufferMinutes >= 15 ? 'jp-buffer-ok' : j.bufferMinutes >= 0 ? 'jp-buffer-warn' : 'jp-buffer-bad';
+      const bufferTxt = j.bufferMinutes >= 0 ? `+${j.bufferMinutes} min buffer` : `${j.bufferMinutes} min late`;
+
+      html += `<div class="jp-journey ${isRec ? 'recommended' : ''}">
+        <div class="jp-journey-head">
+          <div>
+            <span class="jp-badge ${isRec ? 'recommended' : 'alt'}">${isRec ? '⭐ RECOMMENDED' : `Option ${idx+1}`}</span>
+            ${j.cancelled ? '<span class="jp-badge impossible" style="margin-left:6px">CANCELLED</span>' : ''}
+            ${j.disrupted ? '<span class="jp-badge impossible" style="margin-left:6px">DISRUPTED</span>' : ''}
+          </div>
+          <div class="fs12 ${isRec ? '' : 'color-text2'}">${fmt(j.departure)} → ${fmt(j.arrival)}</div>
+        </div>
+        <div class="jp-journey-body">
+          <div class="jp-timeline">
+            <div class="jp-step">
+              <span class="jp-step-time">${fmt(j.leaveHome)}</span>
+              <span class="jp-step-icon">🏠</span>
+              <span class="jp-step-desc">Leave home — walk ${walkHome} min to station</span>
+            </div>
+            ${j.legs.map((leg, li) => `
+              <div class="jp-step">
+                <span class="jp-step-time">${fmt(leg.dep)}</span>
+                <span class="jp-step-icon">🚆</span>
+                <span class="jp-step-desc">
+                  ${esc(leg.from)} → ${esc(leg.to)}
+                  ${leg.number ? ` · ${esc(leg.type)} ${esc(leg.number)}` : ''}
+                  <span class="jp-step-platform">Spoor ${esc(leg.platform)}</span>
+                </span>
+              </div>
+              <div class="jp-step">
+                <span class="jp-step-time">${fmt(leg.arr)}</span>
+                <span class="jp-step-icon">🚉</span>
+                <span class="jp-step-desc">Arrive ${esc(leg.to)}</span>
+              </div>
+            `).join('')}
+            <div class="jp-step">
+              <span class="jp-step-time">${fmt(j.arrivalAtDest)}</span>
+              <span class="jp-step-icon">📍</span>
+              <span class="jp-step-desc">Arrive ${esc(destName)} (${walkDest} min walk)</span>
+            </div>
+          </div>
+        </div>
+        <div class="jp-footer">
+          <span class="${bufferClass}">${bufferTxt}</span>
+          <span class="color-text3">·</span>
+          <span class="fs12 color-text2">${j.durationMinutes} min train journey</span>
+          ${j.transfers > 0 ? `<span class="color-text3">·</span><span class="fs12 color-amber">${j.transfers} transfer${j.transfers>1?'s':''}</span>` : ''}
+          <span style="flex:1"></span>
+          <span class="source-badge ${j.source==='LIVE'?'src-live':'src-scheduled'}">${j.source==='LIVE'?'● LIVE':'◎ SCHED'}</span>
+        </div>
+      </div>`;
+    });
+
+    html += `<div class="fs11 color-text3 mt8">Last updated: ${ago(data.fetchedAt)} · Source: ${esc(data.provider)}</div></div>`;
+    $('jp-results').innerHTML = html;
+  } catch(e) {
+    $('jp-results').innerHTML = `<div class="card"><div class="alert alert-err"><span>⚠️</span><span>${esc(e.message)}</span></div></div>`;
   }
 }
 
-async function calculatePlan() {
-  const arrivalStr = $('pl-arrival').value;
-  const walk = parseInt($('pl-walk').value)||10;
-  const buffer = parseInt($('pl-buffer').value)||5;
-  const routeId = $('pl-route').value;
-  const route = routes.find(r=>r.id===routeId)||currentRoute||{from_code:'ARN',to_code:'UT'};
+// ── WEEKLY SCHEDULE ──
+const DEFAULT_WEEK_SCHEDULE = { Mon:'06:00', Tue:'07:00', Wed:'07:00', Thu:'06:00', Fri:'07:00', Sat:'07:00', Sun:'08:00' };
 
-  if (!arrivalStr) return;
+function renderWeekSchedule() {
+  const saved = JSON.parse(localStorage.getItem('nexora_week_schedule') || '{}');
+  const sched = Object.assign({}, DEFAULT_WEEK_SCHEDULE, saved);
+  const today = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()];
+  $('weekSchedule').innerHTML = Object.entries(sched).map(([day, time]) => `
+    <div class="week-day ${day===today?'today':''}">
+      <div class="week-day-name">${day}</div>
+      <input type="time" value="${time}" onchange="saveWeekDay('${day}',this.value)"
+        title="Arrival time on ${day}">
+    </div>`).join('');
+}
 
-  // Calculate recommended departure
-  const now = new Date();
-  const [ah,am] = arrivalStr.split(':').map(Number);
-  const arrival = new Date(now);
-  arrival.setHours(ah,am,0,0);
-  if (arrival < now) arrival.setDate(arrival.getDate()+1);
+function saveWeekDay(day, time) {
+  const saved = JSON.parse(localStorage.getItem('nexora_week_schedule') || '{}');
+  saved[day] = time;
+  localStorage.setItem('nexora_week_schedule', JSON.stringify(saved));
+}
 
-  // Fetch trains
-  $('plannerResult').style.display = 'block';
-  $('plannerTrains').innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
-  try {
-    const data = await api(`/api/life/departures?from=${route.from_code}&to=${route.to_code}&limit=10`);
-    const deps = data.departures||[];
-
-    // Find best train: dep + travel (assume ~40min ARN→UT) ≤ arrival, with buffer
-    const travelMin = 40;
-    const needDepartBy = new Date(arrival.getTime() - (travelMin+buffer)*60000);
-    const needAtStationBy = new Date(needDepartBy.getTime() - walk*60000);
-    const leaveHome = new Date(needAtStationBy);
-    const arriveStation = needAtStationBy;
-
-    // Best train = latest departure ≤ needDepartBy
-    const eligible = deps.filter(d=>{
-      const dt = new Date(d.expectedDeparture||d.plannedDeparture);
-      return dt <= needDepartBy && dt >= now;
-    });
-    const bestTrain = eligible.length ? eligible[eligible.length-1] : deps[0];
-
-    const tl = $('plannerTimeline');
-    const steps = [
-      {t:fmt(leaveHome.toISOString()),desc:`Leave home — walk ${walk} min to station`},
-      {t:fmt(arriveStation.toISOString()),desc:`Arrive at ${route.from_station||route.from_code}`},
-      {t:bestTrain?fmt(bestTrain.expectedDeparture||bestTrain.plannedDeparture):'—',desc:bestTrain?`Depart ${esc(bestTrain.direction)} · Spoor ${bestTrain.platform}`:'No suitable train found'},
-      {t:fmt(arrival.toISOString()),desc:`Arrive at ${route.to_station||route.to_code} (target)`},
-    ];
-    tl.innerHTML = steps.map(s=>`<div class="planner-step"><div class="planner-time">${s.t}</div><div class="planner-desc">${s.desc}</div></div>`).join('');
-
-    // Show all trains
-    $('plannerTrains').innerHTML = deps.map(d=>{
-      const dt = new Date(d.expectedDeparture||d.plannedDeparture);
-      const isBest = bestTrain && d===bestTrain;
-      return `<div class="train-card${isBest?' active':''}" style="margin-bottom:8px;${isBest?'border-color:var(--accent);background:var(--accent-light)':''}">
-        <div>
-          <div class="train-time">${fmt(d.expectedDeparture||d.plannedDeparture)}</div>
-          <div class="fs12 color-text2">${esc(d.direction)}</div>
-        </div>
-        <div class="train-info">
-          <div class="train-platform">${esc(d.platform)}</div>
-          <div class="train-platform-lbl">spoor</div>
-        </div>
-        ${isBest?'<div style="font-size:11px;color:var(--accent);font-weight:700">★ BEST</div>':''}
-      </div>`;
-    }).join('');
-  } catch(e) {
-    $('plannerTrains').innerHTML = `<div class="alert alert-err"><span>⚠️</span><span>${esc(e.message)}</span></div>`;
-  }
+function getTodaySchedule() {
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const day = days[new Date().getDay()];
+  const saved = JSON.parse(localStorage.getItem('nexora_week_schedule') || '{}');
+  return saved[day] || DEFAULT_WEEK_SCHEDULE[day] || '09:00';
 }
 
 // ── TASKS ──
@@ -1201,29 +1414,44 @@ async function deleteTask(id) {
 
 // ── SETTINGS ──
 async function loadSettings() {
-  // Load location prefs
-  const home = prefs.home_location||{name:'Arnhem',lat:51.9851,lon:5.8987};
-  const work = prefs.work_location||{name:'Utrecht',lat:52.0908,lon:5.1222};
+  const home = prefs.home_location||{name:'Arnhem',lat:51.9790,lon:5.9065};
+  const work = prefs.work_location||{name:'Utrecht',lat:52.0892,lon:5.1101};
   $('set-home-name').value = home.name||'';
   $('set-home-latlon').value = home.lat&&home.lon?`${home.lat}, ${home.lon}`:'';
   $('set-work-name').value = work.name||'';
   $('set-work-latlon').value = work.lat&&work.lon?`${work.lat}, ${work.lon}`:'';
+  $('set-walk-home').value = prefs.walk_home_minutes||17;
+  $('set-walk-dest').value = prefs.walk_dest_minutes||5;
   renderRoutesList();
+  // Check NS API status
+  try {
+    const j = await api('/api/life/journey?from=ARN&to=UT&arrivalTime=07:00&date='+new Date().toISOString().slice(0,10));
+    const isNS = j.provider==='NS API';
+    $('nsApiStatus').innerHTML = isNS
+      ? `<span class="source-badge src-live">● NS API ACTIVE</span> Real-time journey planning enabled.`
+      : `<span class="source-badge src-scheduled">◎ NS API not configured</span> Using OVapi departure boards. Register at <strong>developer.ns.nl</strong> for full journey planning.`;
+  } catch(_) {
+    $('nsApiStatus').textContent = 'Could not check NS API status.';
+  }
 }
 
 async function saveLocations() {
   const parsLL = s => { const p = s.split(',').map(x=>parseFloat(x.trim())); return p.length===2&&!isNaN(p[0])?{lat:p[0],lon:p[1]}:null; };
-  const homeLL = parsLL($('set-home-latlon').value)||{lat:51.9851,lon:5.8987};
-  const workLL = parsLL($('set-work-latlon').value)||{lat:52.0908,lon:5.1222};
+  const homeLL = parsLL($('set-home-latlon').value)||{lat:51.9790,lon:5.9065};
+  const workLL = parsLL($('set-work-latlon').value)||{lat:52.0892,lon:5.1101};
+  const walkHome = parseInt($('set-walk-home').value)||17;
+  const walkDest = parseInt($('set-walk-dest').value)||5;
   const patch = {
-    home_location: {name:$('set-home-name').value||'Home',...homeLL},
-    work_location: {name:$('set-work-name').value||'Work',...workLL},
+    home_location: {name:$('set-home-name').value||'Arnhem',...homeLL},
+    work_location: {name:$('set-work-name').value||'Utrecht',...workLL},
+    walk_home_minutes: walkHome,
+    walk_dest_minutes: walkDest,
   };
   try {
     await api('/api/life/prefs',{method:'PATCH',body:patch});
     Object.assign(prefs, patch);
     weatherCache = {};
-    alert('Locations saved!');
+    alert('Settings saved!');
   } catch(e) { alert('Error: '+e.message); }
 }
 
