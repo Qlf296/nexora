@@ -25,8 +25,47 @@
 
 import fs from "node:fs";
 import http from "node:http";
+import https from "node:https";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+// fetch polyfill for Node.js < 18 (Vercel uses 18+, local may differ)
+if (typeof fetch === "undefined") {
+  global.fetch = function (url, options = {}) {
+    return new Promise((resolve, reject) => {
+      const u = new URL(url);
+      const mod = u.protocol === "https:" ? https : http;
+      const req = mod.request(
+        {
+          hostname: u.hostname,
+          port: u.port || (u.protocol === "https:" ? 443 : 80),
+          path: u.pathname + u.search,
+          method: options.method || "GET",
+          headers: options.headers || {},
+        },
+        (res) => {
+          const chunks = [];
+          res.on("data", (c) => chunks.push(c));
+          res.on("end", () => {
+            const body = Buffer.concat(chunks).toString();
+            resolve({
+              ok: res.statusCode >= 200 && res.statusCode < 300,
+              status: res.statusCode,
+              headers: { get: (h) => res.headers[h.toLowerCase()] },
+              text: () => Promise.resolve(body),
+              json: () => Promise.resolve(JSON.parse(body)),
+            });
+          });
+        },
+      );
+      req.on("error", reject);
+      if (options.signal)
+        options.signal.addEventListener("abort", () => req.destroy(new Error("aborted")));
+      if (options.body) req.write(options.body);
+      req.end();
+    });
+  };
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "public");

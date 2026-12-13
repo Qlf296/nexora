@@ -98,7 +98,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 
 /* ── WEATHER ── */
 .weather-hero{display:flex;align-items:center;gap:20px;margin-bottom:20px}
-.weather-emoji{font-size:64px;line-height:1;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.1))}
+.weather-emoji{font-size:64px;line-height:1;user-select:none}
 .weather-temp-big{font-size:56px;font-weight:700;line-height:1;letter-spacing:-2px}
 .weather-desc-big{font-size:16px;color:var(--text2);margin-top:4px}
 .weather-loc-lbl{font-size:12px;color:var(--text3);margin-top:3px}
@@ -593,7 +593,20 @@ let weatherCache = {};
 
 // ── WMO CODES ──
 const WMO = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Icy fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Showers',81:'Heavy showers',82:'Violent showers',95:'Thunderstorm'};
-const WMO_ICON = c => c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c<=55?'🌫️':c<=65?'🌧️':c<=75?'❄️':c<=82?'🌦️':'⛈️';
+const WMO_ICON = c => {
+  if(c===0) return '☀️';
+  if(c<=2)  return '🌤️';
+  if(c===3) return '☁️';
+  if(c<=48) return '🌫️';  // 45,48 = fog
+  if(c<=55) return '🌦️';  // 51,53,55 = drizzle
+  if(c<=57) return '🌨️';  // 56,57 = freezing drizzle
+  if(c<=65) return '🌧️';  // 61,63,65 = rain
+  if(c<=67) return '🌨️';  // 66,67 = freezing rain
+  if(c<=77) return '❄️';  // 71-77 = snow
+  if(c<=82) return '🌦️';  // 80-82 = rain showers
+  if(c<=86) return '❄️';  // 85,86 = snow showers
+  return '⛈️';             // 95,96,99 = thunderstorm
+};
 
 // ── NAVIGATION ──
 document.querySelectorAll('.snav-btn[data-sec]').forEach(btn => {
