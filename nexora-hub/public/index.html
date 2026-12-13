@@ -180,26 +180,12 @@
 <!-- ══ PAGES ══ -->
 <main class="main">
 
-  <!-- ── 1. Command Center ── -->
+  <!-- ── 1. Command Center / Home ── -->
   <div class="page active" id="page-cmd">
-    <div class="cmd-hero">
-      <div class="cmd-greeting" id="cmdGreeting">Bonjour, Halim</div>
-      <div class="cmd-date" id="cmdDate"></div>
-      <div class="sg sg3" id="cmdStats">
-        <div class="sc"><div class="sv" id="cmStatReqs">—</div><div class="sl">Requêtes</div></div>
-        <div class="sc"><div class="sv" id="cmStatCost">—</div><div class="sl">Coût est.</div></div>
-        <div class="sc"><div class="sv" id="cmStatModel">—</div><div class="sl">Modèle</div></div>
-      </div>
+    <div class="home-wrap" id="homeWrap">
+      <!-- Rendered by renderCmd() in app.js -->
+      <div class="home-loading"><div class="home-spinner"></div>Loading your command center…</div>
     </div>
-
-    <div class="sh">Prochain train Arnhem → Utrecht</div>
-    <div id="cmdCommute"><span class="loading-txt">Chargement…</span></div>
-
-    <div class="sh">Approbations en attente</div>
-    <div id="cmdApprovals"></div>
-
-    <div class="sh">Navigation rapide</div>
-    <div class="quick-grid" id="cmdModules"></div>
   </div>
 
   <!-- ── 2. AI Chat ── -->

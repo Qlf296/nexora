@@ -416,80 +416,660 @@ el("chatForm")?.addEventListener("submit", async (e) => {
   }
 });
 
-// ══ COMMAND CENTER ══════════════════════════════════════════════════════
+// ══ COMMAND CENTER — PREMIUM HOME ═══════════════════════════════════════
+
+// English WMO weather descriptions
+const WMO_EN = {
+  0: "Clear sky",
+  1: "Mainly clear",
+  2: "Partly cloudy",
+  3: "Overcast",
+  45: "Fog",
+  48: "Icy fog",
+  51: "Light drizzle",
+  53: "Moderate drizzle",
+  55: "Dense drizzle",
+  61: "Light rain",
+  63: "Moderate rain",
+  65: "Heavy rain",
+  71: "Light snow",
+  73: "Moderate snow",
+  75: "Heavy snow",
+  80: "Light showers",
+  81: "Moderate showers",
+  82: "Heavy showers",
+  95: "Thunderstorm",
+  96: "Thunderstorm + hail",
+  99: "Thunderstorm + heavy hail",
+};
+
+function wmoEmoji(c) {
+  if (c === 0) return "☀️";
+  if (c <= 2) return "🌤️";
+  if (c === 3) return "☁️";
+  if (c <= 48) return "🌫️";
+  if (c <= 55) return "🌦️";
+  if (c <= 65) return "🌧️";
+  if (c <= 75) return "❄️";
+  if (c <= 82) return "🌧️";
+  return "⛈️";
+}
+
+function wmoDesc(c) {
+  return WMO_EN[c] || "";
+}
+
+function fmtHomeTime(iso) {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  } catch (_) {
+    return "—";
+  }
+}
+
+function ago(iso) {
+  if (!iso) return "";
+  const diff = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (diff < 1) return "just now";
+  if (diff < 60) return `${diff}m ago`;
+  return `${Math.round(diff / 60)}h ago`;
+}
 
 async function renderCmd() {
+  const wrap = el("homeWrap");
+  if (!wrap) return;
+
+  // ── Build skeleton immediately ──
   const now = new Date();
   const h = now.getHours();
-  const greeting = h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir";
-  if (el("cmdGreeting")) el("cmdGreeting").textContent = greeting + ", Halim";
-  if (el("cmdDate")) {
-    el("cmdDate").textContent = now.toLocaleDateString("fr-FR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
+  const greeting =
+    h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  const dateStr = now.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  wrap.innerHTML = `
+  <!-- A: Welcome Header -->
+  <div class="home-header" id="homeHeader">
+    <div class="home-greeting">${greeting}, Halim</div>
+    <div class="home-datestr">${dateStr}</div>
+    <div class="home-header-stats" id="homeHeaderStats">
+      <span class="home-hstat"><div class="home-hstat-dot off"></div>Loading…</span>
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="home-quick">
+    <button class="home-qa primary" onclick="showPage('page-chat')">✦ Ask NEXORA</button>
+    <button class="home-qa" onclick="showPage('page-life')">🚆 Journey Planner</button>
+    <button class="home-qa" onclick="showPage('page-work')">🏢 Work — ZARA</button>
+    <button class="home-qa" onclick="showPage('page-fin')">💰 Finance</button>
+    <button class="home-qa" onclick="showPage('page-inbox')">📬 Communications</button>
+    <button class="home-qa" onclick="showPage('page-mem')">⚙️ Settings</button>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="home-grid">
+
+    <!-- Left column -->
+    <div>
+      <!-- B: Daily Briefing -->
+      <div class="home-card" style="margin-bottom:14px">
+        <div class="home-card-head">
+          <span class="home-card-title">Daily Briefing</span>
+          <button class="home-card-action" onclick="renderCmd()">↺ Refresh</button>
+        </div>
+        <div class="home-card-body" id="homeBriefing">
+          <div class="home-loading"><div class="home-spinner"></div>Generating briefing…</div>
+        </div>
+      </div>
+
+      <!-- E: Workspace Overview -->
+      <div class="home-card" style="margin-bottom:14px">
+        <div class="home-card-head">
+          <span class="home-card-title">Workspace Overview</span>
+          <button class="home-card-action" onclick="showPage('page-work')">Open Work →</button>
+        </div>
+        <div class="home-card-body" id="homeWorkspace">
+          <div class="home-loading"><div class="home-spinner"></div>Loading work data…</div>
+        </div>
+      </div>
+
+      <!-- F: Communications -->
+      <div class="home-card">
+        <div class="home-card-head">
+          <span class="home-card-title">Communications</span>
+          <button class="home-card-action" onclick="showPage('page-inbox')">Open →</button>
+        </div>
+        <div class="home-card-body" id="homeComms"></div>
+      </div>
+    </div>
+
+    <!-- Right column -->
+    <div>
+      <!-- C: Priorities -->
+      <div class="home-card" style="margin-bottom:14px">
+        <div class="home-card-head">
+          <span class="home-card-title">Priorities</span>
+        </div>
+        <div class="home-card-body" id="homePriorities">
+          <div class="home-loading"><div class="home-spinner"></div>Checking priorities…</div>
+        </div>
+      </div>
+
+      <!-- G: Daily Life -->
+      <div class="home-card" style="margin-bottom:14px">
+        <div class="home-card-head">
+          <span class="home-card-title">Daily Life</span>
+          <button class="home-card-action" onclick="showPage('page-life')">Open →</button>
+        </div>
+        <div class="home-card-body" id="homeLife">
+          <div class="home-loading"><div class="home-spinner"></div>Loading transport…</div>
+        </div>
+      </div>
+
+      <!-- H: System Status -->
+      <div class="home-card">
+        <div class="home-card-head">
+          <span class="home-card-title">NEXORA Brain</span>
+        </div>
+        <div class="home-card-body" id="homeSystem">
+          <div class="home-loading"><div class="home-spinner"></div>Checking AI status…</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- .home-grid -->
+
+  <!-- AI Command Bar -->
+  <div class="home-ai-bar" id="homeAiBar">
+    <div class="home-ai-label">✦ NEXORA Command</div>
+    <div class="home-ai-prompts" id="homeAiPrompts">
+      <span class="home-ai-prompt" data-prompt="Prepare my day">📅 Prepare my day</span>
+      <span class="home-ai-prompt" data-prompt="What needs my attention right now?">🎯 What needs attention?</span>
+      <span class="home-ai-prompt" data-prompt="Summarize my important tasks">📋 My tasks</span>
+      <span class="home-ai-prompt" data-prompt="Show active projects status">📈 Project status</span>
+      <span class="home-ai-prompt" data-prompt="Find the best train from Arnhem to Utrecht Central">🚆 Best train now</span>
+    </div>
+    <div class="home-ai-input-row">
+      <input class="home-ai-input" id="homeAiInput" placeholder="Ask NEXORA anything…" autocomplete="off" spellcheck="false">
+      <button class="home-ai-send" id="homeAiSendBtn">▶</button>
+    </div>
+  </div>`;
+
+  // Wire AI command bar
+  wireHomeAiBar();
+
+  // Fetch all data in parallel
+  const [briefingResult, teamResult, routerResult, nsResult] = await Promise.allSettled([
+    apiFetch("/api/life/briefing"),
+    apiFetch("/api/widgets/team"),
+    apiFetch("/api/router/status"),
+    apiFetch("/api/widgets/ns"),
+  ]);
+
+  // ── A: Header stats (populated after data arrives) ──
+  renderHomeHeader(briefingResult, nsResult);
+
+  // ── B: Daily Briefing ──
+  renderHomeBriefing(briefingResult);
+
+  // ── C: Priorities ──
+  renderHomePriorities(briefingResult);
+
+  // ── E: Workspace ──
+  renderHomeWorkspace(teamResult);
+
+  // ── F: Communications ──
+  renderHomeComms();
+
+  // ── G: Daily Life ──
+  renderHomeLife(briefingResult, nsResult);
+
+  // ── H: System Status ──
+  renderHomeSystem(routerResult);
+}
+
+function renderHomeHeader(briefingResult, nsResult) {
+  const stats = el("homeHeaderStats");
+  if (!stats) return;
+  const chips = [];
+
+  const b = briefingResult.status === "fulfilled" ? briefingResult.value : null;
+  const ns = nsResult.status === "fulfilled" ? nsResult.value : null;
+
+  // Weather chip
+  if (b?.weather) {
+    const w = b.weather;
+    const icon = wmoEmoji(w.code || 0);
+    const temp = w.temp != null ? `${Math.round(w.temp)}°C` : "—";
+    chips.push(`<span class="home-hstat">${icon} ${temp} Arnhem</span>`);
+  } else {
+    chips.push(`<span class="home-hstat">☁️ Arnhem</span>`);
+  }
+
+  // Priorities chip
+  const taskCount = b?.openTasks?.length || 0;
+  const hasDisruptions = b?.disruptions?.length > 0;
+  if (taskCount > 0) {
+    chips.push(`<span class="home-hstat clickable" onclick="el('homePriorities').scrollIntoView({behavior:'smooth'})">
+      <div class="home-hstat-dot wrn"></div>${taskCount} task${taskCount > 1 ? "s" : ""} pending
+    </span>`);
+  } else {
+    chips.push(`<span class="home-hstat"><div class="home-hstat-dot ok"></div>All clear</span>`);
+  }
+
+  // Transport chip
+  if (hasDisruptions) {
+    chips.push(`<span class="home-hstat clickable" onclick="showPage('page-life')">
+      <div class="home-hstat-dot wrn"></div>${b.disruptions.length} transport notice${b.disruptions.length > 1 ? "s" : ""}
+    </span>`);
+  } else if (ns && !ns.demo && ns.departures?.length) {
+    const next = ns.departures[0];
+    const time = fmtHomeTime(next.plannedDepartureTime || next.time);
+    chips.push(`<span class="home-hstat clickable" onclick="showPage('page-life')">
+      <div class="home-hstat-dot ok"></div>🚆 ${time} Arnhem → Utrecht
+    </span>`);
+  }
+
+  stats.innerHTML = chips.join("");
+}
+
+function renderHomeBriefing(briefingResult) {
+  const box = el("homeBriefing");
+  if (!box) return;
+
+  if (briefingResult.status !== "fulfilled") {
+    box.innerHTML = `<div class="home-empty"><span class="home-empty-ic">⚠️</span>Briefing unavailable — server unreachable.</div>`;
+    return;
+  }
+
+  const data = briefingResult.value;
+  const items = [];
+
+  // Build contextual items from actual data
+  if (data.weather) {
+    const w = data.weather;
+    const temp = Math.round(w.temp);
+    const desc = wmoDesc(w.code || 0);
+    const precip = w.precipPct > 50 ? ` · Rain likely (${w.precipPct}%)` : "";
+    items.push({
+      ic: wmoEmoji(w.code || 0),
+      title: `${temp}°C — ${desc}`,
+      desc: `Arnhem${precip}`,
+      page: "page-life",
     });
   }
 
-  fetchRouterStatus();
+  if (data.disruptions?.length > 0) {
+    data.disruptions.slice(0, 2).forEach((d) => {
+      items.push({
+        ic: "⚠️",
+        title: d.title || "Transport disruption",
+        desc: d.description?.slice(0, 90) || "Check NS for details",
+        page: "page-life",
+      });
+    });
+  } else {
+    items.push({
+      ic: "✅",
+      title: "No transport disruptions",
+      desc: "Arnhem → Utrecht route is clear",
+      page: "page-life",
+    });
+  }
 
-  // Commute quick view
-  const commuteBox = el("cmdCommute");
-  if (commuteBox) {
-    try {
-      const data = await apiFetch("/api/widgets/ns");
-      if (data.demo) {
-        commuteBox.innerHTML = `<div class="alert a-w"><span class="ai">🚉</span><span>${esc(data.note || "NS API non connectée. Ajoutez votre clé dans Mémoire → Tokens.")} <a href="#" onclick="document.querySelector('[data-page=page-mem]').click();return false" style="color:var(--ios)">Configurer →</a></span></div>`;
-      } else {
-        const tmpDiv = document.createElement("div");
-        renderNSTrainList(tmpDiv, (data.departures || []).slice(0, 3));
-        commuteBox.innerHTML = tmpDiv.innerHTML;
-      }
-    } catch (_) {
-      commuteBox.innerHTML = `<div class="alert a-d"><span class="ai">⚠️</span><span>NS inaccessible.</span></div>`;
+  if (data.openTasks?.length > 0) {
+    const high = data.openTasks.filter((t) => t.priority === "high");
+    if (high.length) {
+      high.slice(0, 2).forEach((t) => {
+        items.push({
+          ic: "🔴",
+          title: t.title,
+          desc: "High priority task · Daily Life",
+          page: "page-life",
+        });
+      });
+    } else {
+      items.push({
+        ic: "📋",
+        title: `${data.openTasks.length} open task${data.openTasks.length > 1 ? "s" : ""}`,
+        desc: "No high-priority items",
+        page: "page-life",
+      });
     }
+  } else {
+    items.push({
+      ic: "✅",
+      title: "No open tasks",
+      desc: "All tasks completed",
+      page: "page-life",
+    });
   }
 
-  // Approvals
-  const appBox = el("cmdApprovals");
-  if (appBox) {
-    appBox.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-icon">✅</div>
-        <div class="empty-txt">Aucune approbation en attente.<br>Connectez Telegram ou WhatsApp pour activer le workflow.</div>
-      </div>`;
+  // AI summary text at top
+  const briefText = data.briefing
+    ? `<div class="home-briefing-text">${esc(data.briefing)}</div>`
+    : "";
+
+  const itemsHtml = items
+    .map(
+      (it) => `
+    <div class="home-briefing-item" onclick="showPage('${it.page}')">
+      <span class="home-briefing-item-ic">${it.ic}</span>
+      <div class="home-briefing-item-body">
+        <div class="home-briefing-item-title">${esc(it.title)}</div>
+        <div class="home-briefing-item-desc">${esc(it.desc)}</div>
+      </div>
+      <span class="home-briefing-item-arrow">›</span>
+    </div>`,
+    )
+    .join("");
+
+  const ts = data.generatedAt
+    ? `<div class="home-briefing-ts">Updated ${ago(data.generatedAt)}</div>`
+    : "";
+
+  box.innerHTML = briefText + itemsHtml + ts;
+}
+
+function renderHomePriorities(briefingResult) {
+  const box = el("homePriorities");
+  if (!box) return;
+
+  const data = briefingResult.status === "fulfilled" ? briefingResult.value : null;
+  const tasks = data?.openTasks || [];
+
+  if (!tasks.length) {
+    box.innerHTML = `<div class="home-empty"><span class="home-empty-ic">✅</span>No pending priorities.<br>Your system is clear.</div>`;
+    return;
   }
 
-  // Quick nav
+  const priorityOrder = { high: 0, normal: 1, low: 2 };
+  const sorted = [...tasks].sort(
+    (a, b) => (priorityOrder[a.priority] ?? 1) - (priorityOrder[b.priority] ?? 1),
+  );
+
+  box.innerHTML = sorted
+    .slice(0, 6)
+    .map((t) => {
+      const prio = t.priority === "high" ? "high" : t.priority === "low" ? "low" : "normal";
+      const label = prio === "high" ? "HIGH" : prio === "low" ? "LOW" : "NORMAL";
+      return `
+    <div class="home-priority">
+      <div class="home-prio-dot ${prio}"></div>
+      <div class="home-priority-body">
+        <div class="home-priority-title">${esc(t.title)}</div>
+        <div class="home-priority-meta">${t.due_date ? `Due ${t.due_date}` : "No deadline"} · Daily Life</div>
+      </div>
+      <span class="home-priority-badge ${prio}">${label}</span>
+    </div>`;
+    })
+    .join("");
+
+  if (tasks.length > 6) {
+    box.innerHTML += `<div class="home-briefing-ts" style="margin-top:10px">+${tasks.length - 6} more tasks — <span class="home-card-action" onclick="showPage('page-life')" style="cursor:pointer">View all →</span></div>`;
+  }
+}
+
+function renderHomeWorkspace(teamResult) {
+  const box = el("homeWorkspace");
+  if (!box) return;
+
+  const team = teamResult.status === "fulfilled" ? teamResult.value : null;
+
   const modules = [
-    { page: "page-chat", ic: "✦", title: "AI Chat", desc: "Envoyer un message" },
-    { page: "page-work", ic: "🏢", title: "Work", desc: "ZARA Logistics Hub" },
-    { page: "page-life", ic: "🚉", title: "Trains NS", desc: "Arnhem → Utrecht" },
-    { page: "page-fin", ic: "💰", title: "Finance", desc: "Portefeuille & budget" },
-    { page: "page-inbox", ic: "📬", title: "Inbox", desc: "Communications" },
-    { page: "page-intel", ic: "🌍", title: "Intelligence", desc: "Marchés, Algérie, Ukraine" },
-    { page: "page-biz", ic: "📈", title: "Growth", desc: "GitHub, analytics" },
-    { page: "page-auto", ic: "⚙️", title: "Automation", desc: "Journal & triggers" },
+    {
+      ic: "🏢",
+      name: "Work — ZARA Utrecht",
+      status:
+        team && !team.demo
+          ? `${team.teamSize ?? "?"} team members · ${team.todayAbsences?.length ?? 0} absent today`
+          : "Logistics Hub · Store 9329",
+      badge: team && !team.demo ? "ACTIVE" : "OPEN",
+      badgeCls: "ok",
+      page: "page-work",
+    },
+    {
+      ic: "🗺",
+      name: "Operations Manager",
+      status: "Regional stores · Visit planner · Follow-ups",
+      badge: "OPEN",
+      badgeCls: "",
+      page: "page-work",
+      mode: "ops",
+    },
+    {
+      ic: "📈",
+      name: "Projects & Growth",
+      status: "GitHub · Analytics · Community",
+      badge: "OPEN",
+      badgeCls: "",
+      page: "page-biz",
+    },
+    {
+      ic: "🌍",
+      name: "Intelligence",
+      status: "Markets · News · NL Immigration",
+      badge: "OPEN",
+      badgeCls: "",
+      page: "page-intel",
+    },
   ];
-  const grid = el("cmdModules");
-  if (grid) {
-    grid.innerHTML = modules
-      .map(
-        (m) =>
-          `<div class="quick-card" data-goto="${m.page}">
-            <span class="quick-card-icon">${m.ic}</span>
-            <div>
-              <div class="quick-card-title">${m.title}</div>
-              <div class="quick-card-desc">${esc(m.desc)}</div>
-            </div>
-          </div>`,
-      )
-      .join("");
-    grid
-      .querySelectorAll(".quick-card")
-      .forEach((c) => c.addEventListener("click", () => showPage(c.dataset.goto)));
+
+  box.innerHTML = modules
+    .map(
+      (m) => `
+    <div class="home-work-module" onclick="showPage('${m.page}')${m.mode ? `;showWorkMode('${m.mode}')` : ""}">
+      <span class="home-wm-ic">${m.ic}</span>
+      <div class="home-wm-body">
+        <div class="home-wm-name">${esc(m.name)}</div>
+        <div class="home-wm-status">${esc(m.status)}</div>
+      </div>
+      <span class="home-wm-badge ${m.badgeCls}">${m.badge}</span>
+    </div>`,
+    )
+    .join("");
+
+  // Show ZARA team details if available
+  if (team && !team.demo && team.todayAbsences?.length) {
+    const names = team.todayAbsences
+      .slice(0, 3)
+      .map((a) => a.name?.split(",")[1]?.trim() || a.name)
+      .join(", ");
+    box.innerHTML =
+      `<div class="home-disruption" style="background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.15);margin-bottom:12px"><span class="home-disruption-ic">👤</span><span>Absent today: ${esc(names)}${team.todayAbsences.length > 3 ? ` +${team.todayAbsences.length - 3}` : ""}</span></div>` +
+      box.innerHTML;
   }
+}
+
+function renderHomeComms() {
+  const box = el("homeComms");
+  if (!box) return;
+
+  const channels = [
+    { ic: "✈️", name: "Telegram", key1: "tgram1_url", key2: "tgram2_url", win: "nexora-tgram" },
+    { ic: "📱", name: "WhatsApp", key1: "wa1_url", key2: "wa2_url", win: "nexora-wa" },
+    { ic: "📸", name: "Instagram", key1: "insta1_url", key2: "insta2_url", win: "nexora-insta" },
+  ];
+
+  box.innerHTML =
+    channels
+      .map((c) => {
+        const url =
+          NXR.settings[c.key1] ||
+          (c.name === "Telegram"
+            ? "https://web.telegram.org"
+            : c.name === "WhatsApp"
+              ? "https://web.whatsapp.com"
+              : "https://www.instagram.com");
+        return `
+    <div class="home-comm-launcher">
+      <span class="home-comm-ic">${c.ic}</span>
+      <span class="home-comm-name">${esc(c.name)}</span>
+      <button class="home-comm-btn" onclick="window.open('${esc(url)}','${esc(c.win)}','noopener')">Open ↗</button>
+    </div>`;
+      })
+      .join("") +
+    `<p class="home-comm-note">⚠️ Messages require your explicit approval before sending. NEXORA never sends automatically.</p>`;
+}
+
+function renderHomeLife(briefingResult, nsResult) {
+  const box = el("homeLife");
+  if (!box) return;
+
+  const b = briefingResult.status === "fulfilled" ? briefingResult.value : null;
+  const ns = nsResult.status === "fulfilled" ? nsResult.value : null;
+
+  let html = "";
+
+  // Weather
+  if (b?.weather) {
+    const w = b.weather;
+    html += `
+    <div class="home-weather-row">
+      <span class="home-weather-ic">${wmoEmoji(w.code || 0)}</span>
+      <div>
+        <div class="home-weather-temp">${Math.round(w.temp)}°</div>
+        <div class="home-weather-desc">${wmoDesc(w.code || 0)}${w.precipPct > 50 ? ` · Rain ${w.precipPct}%` : ""}</div>
+      </div>
+    </div>`;
+  }
+
+  // Disruptions
+  if (b?.disruptions?.length) {
+    b.disruptions.slice(0, 2).forEach((d) => {
+      html += `<div class="home-disruption"><span class="home-disruption-ic">⚠️</span><span>${esc(d.title || "Transport notice")}</span></div>`;
+    });
+  }
+
+  // Trains
+  if (ns && !ns.demo && ns.departures?.length) {
+    html += ns.departures
+      .slice(0, 4)
+      .map((d) => {
+        const time = fmtHomeTime(d.plannedDepartureTime || d.time);
+        const dest = d.direction || d.destination || "Utrecht Centraal";
+        const track = d.plannedTrack || d.track || "?";
+        const delay =
+          d.actualDepartureTime && d.plannedDepartureTime
+            ? Math.round(
+                (new Date(d.actualDepartureTime) - new Date(d.plannedDepartureTime)) / 60000,
+              )
+            : d.delayMinutes || 0;
+        const cancelled = d.cancelled || d.status === "CANCELLED";
+        return `
+      <div class="home-transport-row" onclick="showPage('page-life')" ${cancelled ? 'style="opacity:.4;text-decoration:line-through"' : ""}>
+        <div>
+          <div class="home-train-time">${esc(time)}</div>
+          ${delay > 0 ? `<div class="home-train-delay">+${delay}′</div>` : ""}
+        </div>
+        <div class="home-train-dest">${esc(dest.slice(0, 28))}</div>
+        <div class="home-train-track">spoor ${esc(String(track))}</div>
+      </div>`;
+      })
+      .join("");
+  } else if (ns?.demo) {
+    html += `<div class="home-empty" style="padding:14px 0"><span style="font-size:12px">NS API not configured — <span class="home-card-action" onclick="showPage('page-mem')" style="cursor:pointer">Set up key →</span></span></div>`;
+  } else {
+    html += `<div class="home-empty" style="padding:14px 0"><span class="home-empty-ic">🚆</span>Transport unavailable</div>`;
+  }
+
+  html += `<div style="margin-top:12px"><button class="home-qa" style="width:100%;justify-content:center;border-radius:10px" onclick="showPage('page-life')">🗺 Open Journey Planner</button></div>`;
+
+  box.innerHTML = html;
+}
+
+function renderHomeSystem(routerResult) {
+  const box = el("homeSystem");
+  if (!box) return;
+
+  if (routerResult.status !== "fulfilled") {
+    box.innerHTML = `<div class="home-empty"><span class="home-empty-ic">⚡</span>AI system status unavailable</div>`;
+    return;
+  }
+
+  const s = routerResult.value;
+  const tier = s.lastTier || "—";
+  const model = s.lastProviderLabel || s.lastModel || "—";
+  const total = (s.requestsFree || 0) + (s.requestsPro || 0);
+  const cost = Number(s.estimatedCostUSD) || 0;
+  const isActive = tier === "free" || tier === "pro";
+
+  // Also update the topbar pill
+  updateRouterPill(tier, model);
+
+  const rows = [
+    { label: "AI Router", val: isActive ? "Active" : "Standby", cls: isActive ? "ok" : "off" },
+    {
+      label: "Active model",
+      val: model !== "—" ? model : "Not used yet",
+      cls: model !== "—" ? "ok" : "off",
+    },
+    {
+      label: "Tier",
+      val: tier === "pro" ? "Pro" : tier === "free" ? "Free" : "—",
+      cls: tier === "pro" ? "ok" : tier === "free" ? "" : "off",
+    },
+    { label: "Requests", val: total > 0 ? String(total) : "None yet", cls: "" },
+    {
+      label: "Est. cost",
+      val: total > 0 ? `$${cost < 1 ? cost.toFixed(4) : cost.toFixed(2)}` : "—",
+      cls: "",
+    },
+    { label: "Memory", val: "Supabase Cloud", cls: "ok" },
+    { label: "Sync", val: "EU West", cls: "ok" },
+  ];
+
+  box.innerHTML = rows
+    .map(
+      (r) => `
+    <div class="home-sys-row">
+      <span class="home-sys-label">${esc(r.label)}</span>
+      <span class="home-sys-val ${r.cls}">${esc(r.val)}</span>
+    </div>`,
+    )
+    .join("");
+}
+
+function wireHomeAiBar() {
+  const input = el("homeAiInput");
+  const sendBtn = el("homeAiSendBtn");
+  if (!input || !sendBtn) return;
+
+  // Prompt chips
+  document.querySelectorAll(".home-ai-prompt[data-prompt]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      input.value = chip.dataset.prompt;
+      input.focus();
+    });
+  });
+
+  function sendToChat() {
+    const text = input.value.trim();
+    if (!text) return;
+    // Navigate to chat and pre-fill
+    showPage("page-chat");
+    const chatInput = el("chatInput");
+    if (chatInput) {
+      chatInput.value = text;
+      chatInput.dispatchEvent(new Event("input"));
+      chatInput.focus();
+    }
+    input.value = "";
+  }
+
+  sendBtn.addEventListener("click", sendToChat);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendToChat();
+    }
+  });
 }
 
 // ══ COMMUNICATIONS / INBOX ══════════════════════════════════════════════
